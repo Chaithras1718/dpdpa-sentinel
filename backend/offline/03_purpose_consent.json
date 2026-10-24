@@ -1,0 +1,18 @@
+{
+  "id": "purpose-consent",
+  "title": "Purpose creep and consent",
+  "section": "§4, §5, §6",
+  "description": "A newsletter form collects Aadhaar and a fingerprint, a service runs a purpose it never declared, an unknown purpose appears, and marketing continues after someone withdrew consent.",
+  "events": [
+    {"service": "signup-service", "type": "consent", "principal_id": "cust_p1", "purpose": "newsletter", "action": "granted"},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/api/signup", "purpose": "newsletter", "principal_id": "cust_p1", "fields": ["name", "email", "aadhaar", "fingerprint", "marital_status"]},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/api/signup", "purpose": "kyc_verification", "principal_id": "cust_p2", "fields": ["name"]},
+    {"service": "ads-service", "type": "api_request", "endpoint": "/api/profile", "purpose": "mystery_analytics", "fields": ["device_id"]},
+    {"service": "signup-service", "type": "consent", "principal_id": "cust_p3", "purpose": "newsletter", "action": "granted"},
+    {"service": "signup-service", "type": "consent", "principal_id": "cust_p3", "purpose": "newsletter", "action": "withdrawn"},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/internal/newsletter/send", "purpose": "newsletter", "principal_id": "cust_p3", "fields": ["name", "email"]},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/api/signup", "purpose": "newsletter", "principal_id": "cust_p4", "fields": ["name", "email"]},
+    {"service": "support-service", "type": "api_request", "endpoint": "/api/staff/customers", "purpose": "support", "fields": ["name", "email", "phone", "address", "dob"]},
+    {"service": "order-service", "type": "api_request", "endpoint": "/api/orders", "purpose": "order_fulfilment", "fields": ["email", "items", "address", "pincode", "phone", "aadhaar"]}
+  ]
+}

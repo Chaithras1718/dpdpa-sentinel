@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# runtime data: login database, event history, learned model, logs
+data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+model.json

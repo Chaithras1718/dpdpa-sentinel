@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPDPA Sentinel</title>
+<script>try { const t = localStorage.getItem("sentinel_theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.2 5 13 12 15 7-2 12-7.8 12-15V7L16 2z" fill="var(--accent)"/><path d="m10.5 16 3.8 3.8 7.2-7.6" fill="none" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>DPDPA Sentinel</b><small>Real-time compliance monitor</small></div>
+  </div>
+  <span id="conn" class="pill off"><span class="dot"></span><span id="connText">connecting</span></span>
+  <span class="grow"></span>
+  <button id="btnPause" class="sm" title="Pause the live view. Events keep being analysed in the background.">⏸ Pause</button>
+  <button id="btnBreach" class="sm" hidden title="Inject a few simulated violations (clearly fake services) to see detection happen">⚡ Try a breach</button>
+  <button id="btnImport" class="primary" hidden>Import data</button>
+  <button id="btnMd" class="sm">Export report (.md)</button>
+  <button id="btnJson" class="sm">Export (.json)</button>
+  <button id="btnKey" class="sm" hidden>API key</button>
+  <button id="theme" class="icon ghost" title="Toggle light / dark theme" aria-label="Toggle theme">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
+  <div class="user" id="userBox" hidden>
+    <div class="avatar" id="avatar">A</div>
+    <div class="who"><b id="userName"></b><small id="userRole"></small></div>
+    <button id="btnOut" class="sm">Sign out</button>
+  </div>
+</header>
+<nav class="maintabs" id="mainTabs" aria-label="Dashboard sections">
+  <button data-pane="overview" class="on">Overview</button>
+  <button data-pane="pipeline">Live pipeline</button>
+  <button data-pane="scanner">Scanner</button>
+  <button data-pane="stores">Data stores &amp; detection</button>
+  <button data-pane="ledger">Ledger &amp; audit</button>
+  <button data-pane="access">Access control</button>
+</nav>
+
+<main>
+  <p id="banner" class="banner" hidden></p>
+<div class="pane" id="pane-overview">
+  <section class="kpis" id="kpis"></section>
+  <div class="cols">
+    <div class="stack">
+      <section class="card">
+        <h2>Live event feed
+          <span class="filters" id="filters">
+            <select id="groupFilter" hidden title="Show the events of one dataset group" aria-label="Filter by dataset group" style="width:auto;padding:3px 8px;font-size:12px"><option value="">All groups</option></select>
+            <button data-f="all" class="sm on">All</button>
+            <button data-f="violation" class="sm">Violations</button>
+            <button data-f="severe" class="sm">High+</button>
+          </span>
+        </h2>
+        <div id="feed"></div>
+      </section>
+      <section class="card" id="demoCard" hidden>
+        <h2>Scenario simulator <span class="grow"></span><label style="text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="auto"> auto-traffic</label></h2>
+        <div class="scn" id="scn"></div>
+      </section>
+    </div>
+    <div class="stack">
+      <section class="card"><h2>Compliance health by DPDPA section</h2><div id="health"></div></section>
+      <section class="card"><h2>Monitored organisation</h2><div id="org"></div></section>
+      <section class="card"><h2>Service compliance score</h2><div id="services"></div></section>
+      <section class="card" id="offlineCard" hidden><h2>Offline datasets <span class="grow"></span><span id="offState" class="pill">ready</span></h2><div id="offline"></div></section>
+      <section class="card" id="liveCard"><h2>Live source &amp; online learning <span class="grow"></span><span id="streamPill" class="pill off"><span class="dot"></span><span id="streamText">off</span></span></h2><div id="model"></div></section>
+      <section class="card" id="sourcesCard"><h2>Data sources (provenance)</h2><div id="sources"></div></section>
+      <section class="card"><h2>Throughput (last 30 min)</h2><div id="series"></div></section>
+      <section class="card"><h2>Violations by pillar</h2><div id="pillars"></div></section>
+      <section class="card"><h2>Open issues <span class="grow"></span><span id="issueCount" class="pill">0</span></h2><div id="issues"></div></section>
+    </div>
+  </div>
+</div><!-- /pane-overview -->
+
+<div class="pane" id="pane-pipeline" hidden>
+  <section class="card">
+    <h2>Live scan pipeline <span class="grow"></span><span class="mini" id="pipeRate"></span></h2>
+    <div class="pipeline">
+      <div class="stages" id="stages"></div>
+      <div class="river" id="river"><div class="scan"></div></div>
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i>compliant event</span>
+        <span><i style="background:var(--med)"></i>purpose, consent or retention finding</span>
+        <span><i style="background:var(--crit)"></i>personal data exposed</span>
+      </div>
+    </div>
+    <p class="mini" style="margin:10px 0 0">Every packet is a real event the monitor just evaluated. The gates light up for the pillar that was triggered. Text on a packet is the redacted summary, never the raw value.</p>
+  </section>
+  <div class="grid2" style="margin-top:18px">
+    <section class="card">
+      <h2>Event throughput <span class="grow"></span><span class="mini">events, not network packets</span></h2>
+      <div class="pstats">
+        <div>Events / sec<b id="tpNow">0</b></div><div>Payload / sec<b id="tpBytes">0 B</b></div>
+        <div>Peak / sec<b id="tpPeak">0</b></div><div>Flagged this session<b id="tpFlag" class="critical">0</b></div>
+      </div>
+      <canvas id="tp" aria-label="Events per second over the last minute"></canvas>
+    </section>
+    <section class="card"><h2>Aadhaar vault</h2><div id="vault"></div></section>
+  </div>
+</div>
+
+<div class="pane" id="pane-scanner" hidden>
+  <div class="grid2">
+    <section class="card">
+      <h2>Paste-a-log scanner</h2>
+      <label class="f" for="scanIn" style="margin-top:0">Paste any log line or text</label>
+      <textarea id="scanIn" spellcheck="false" placeholder="INFO user=ravi.k@zmail.in aadhaar=4321 8765 1098 pan=BXKPS4821F checkout ok"></textarea>
+      <div class="btnrow"><button class="primary" id="scanBtn">Scan this text</button><button class="ghost" id="scanClear">Clear</button></div>
+      <div class="scanout" id="scanOut" aria-live="polite"></div>
+      <p class="hint">Uses the same detectors as live traffic. Aadhaar numbers must pass the Verhoeff checksum, so random 12-digit numbers are not flagged. Sensitive values are shown masked, and nothing is stored.</p>
+    </section>
+    <section class="card">
+      <h2>Scan a file and download the report</h2>
+      <div class="drop" id="fdrop" tabindex="0" role="button" aria-label="Choose a file to scan">
+        <b>Choose a file</b> or drop it here
+        <div class="hint">.log .txt .csv .json .sql &middot; up to 2 MB &middot; read in your browser, scanned line by line, not stored</div>
+        <div class="fname" id="fname"></div>
+      </div>
+      <input type="file" id="fscanIn" hidden accept=".log,.txt,.csv,.tsv,.json,.jsonl,.sql">
+      <div class="progress" id="fprog" hidden><i></i></div>
+      <div id="freport"></div>
+    </section>
+  </div>
+</div>
+
+<div class="pane" id="pane-stores" hidden>
+  <section class="card"><h2>Data stores reported by the monitored company</h2><div id="stores"></div></section>
+  <section class="card"><h2>Detection modules <span class="grow"></span><span class="mini" id="modNote"></span></h2><div id="modules"></div></section>
+</div>
+
+<div class="pane" id="pane-ledger" hidden>
+  <section class="card">
+    <h2>Violation ledger <span class="grow"></span><button class="sm" id="ledgerCsv">⬇ Download ledger (.csv)</button></h2>
+    <div id="ledger"></div>
+    <p class="hint">Each row is a real finding with its DPDPA clause and masked evidence. The ledger records the reporting service, not a device: a monitor that only sees telemetry cannot know a user's MAC address, so none is shown.</p>
+  </section>
+  <section class="card" id="auditCard" hidden><h2>Access audit trail <span class="grow"></span><span class="mini">who did what, newest first</span></h2><div id="audit"></div></section>
+</div>
+
+<div class="pane" id="pane-access" hidden>
+  <section class="card" style="margin-bottom:18px">
+    <h2>How the whole system works</h2>
+    <ol style="margin:0;padding-left:20px;line-height:1.75">
+      <li><b>The company app reports what it does.</b> Every signup, order, consent change, erasure, staff data access, app log line and database layout is sent here as telemetry (field names only, never customer values, except log lines exactly as written).</li>
+      <li><b>Sentinel checks each event</b> against the DPDPA rules: personal data in logs, fields beyond the declared purpose, consent, children, processors, retention and erasure.</li>
+      <li><b>Findings become issues.</b> Repeats collapse into one issue per problem; each section of the Act gets a health score and the organisation a grade.</li>
+      <li><b>The compliance officer triages.</b> Acknowledge, resolve, export the ledger and report. A fixed problem that happens again re-opens itself.</li>
+      <li><b>The administrator tunes detection</b> (switch rules on or off) and manages who can do what.</li>
+      <li><b>Everything people do here is audited</b>, including refused attempts. The roles below are enforced by the server, not just by the buttons you see.</li>
+    </ol>
+  </section>
+  <div class="grid2">
+    <section class="card"><h2>Your session</h2><div id="myAccess"></div></section>
+    <section class="card"><h2>Live connections</h2><div id="viewers"></div></section>
+  </div>
+  <section class="card"><h2>Who can do what</h2><div id="matrix"></div></section>
+  <section class="card" id="accountsCard" hidden><h2>Accounts</h2><div id="accounts"></div></section>
+</div>
+
+<p class="note" style="max-width:1560px;margin:0 auto;padding:0 0 8px">Automated technical findings mapped to the DPDP Act, 2023 for operator guidance - not legal advice. Evidence shown is always masked; raw personal data is never stored.</p>
+</main>
+<div class="ticker" aria-hidden="true"><div class="inner" id="ticker"></div></div>
+
+<aside id="drawer" aria-label="Event detail"></aside>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h3 style="margin:0 0 4px">API key</h3>
+    <div class="note" style="margin:0">Required when the server sets SENTINEL_API_KEYS. Stored in this browser tab only.</div>
+    <input type="password" id="keyInput" placeholder="paste key" autocomplete="off">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button value="cancel">Cancel</button><button class="primary" value="ok" id="keyOk">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="impDlg">
+  <h3>Import data from this computer</h3>
+  <div class="note" style="margin:0">Analyse a file or pasted text with the same rules as live traffic. Evidence is masked and raw values are never stored.</div>
+  <div class="tabs" id="impTabs"><button class="on" data-tab="file">Upload file</button><button data-tab="paste">Paste text</button></div>
+  <div id="tabFile">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a file to analyse">
+      <b>Choose a file</b> or drop it here
+      <div class="hint">.log .txt .json .jsonl .csv .tsv .sql &middot; up to 5 MB</div>
+      <div class="fname" id="fname"></div>
+    </div>
+    <input type="file" id="fileIn" hidden accept=".log,.txt,.json,.jsonl,.ndjson,.csv,.tsv,.sql">
+  </div>
+  <div id="tabPaste" hidden>
+    <label class="f" for="pasteIn">Log lines or JSON events</label>
+    <textarea id="pasteIn" spellcheck="false" placeholder="ERROR payment failed for 9876543210 PAN ABCPE1234F"></textarea>
+  </div>
+  <div class="two">
+    <div><label class="f" for="impSvc">Service name</label><input type="text" id="impSvc" placeholder="auto from file name" maxlength="100"></div>
+    <div><label class="f" for="impEnv">Environment</label><select id="impEnv"><option value="prod">prod</option><option value="staging">staging</option><option value="dev">dev</option></select></div>
+  </div>
+  <div class="two">
+    <div><label class="f" for="impKind">Format</label><select id="impKind"><option value="auto">Detect from file</option><option value="log">Log lines</option><option value="events">Sentinel events (JSON / JSONL)</option><option value="csv">CSV / TSV data export</option><option value="sql">SQL schema (CREATE TABLE)</option></select></div>
+    <div><label class="f" for="impPurpose">Declared purpose (CSV)</label><select id="impPurpose"><option value="">None declared</option></select></div>
+  </div>
+  <label class="check"><input type="checkbox" id="impScan" checked> Scan cell values for personal data (CSV)</label>
+  <div id="impResult" class="result" hidden></div>
+  <div class="dlg-actions"><button id="impClose">Close</button><button class="primary" id="impGo">Analyse</button></div>
+</dialog>
+
+<script src="config.js"></script>
+<script>
+// Where the backend API lives. Empty = same origin (backend serves this page). See config.js.
+const API = (window.SENTINEL_API_BASE || "").replace(/\/$/, "");
+const $ = (s) => document.querySelector(s);
+const PILLARS = { pii_leakage: "Unmasked PII & leakage", purpose_limitation: "Purpose limitation & minimisation", retention_erasure: "Retention & erasure" };
+const RISK_ORDER = ["critical", "high", "medium", "low"];
+const SEVERE = new Set(["critical", "high"]);
+const state = { events: [], stats: null, issues: [], filter: "all", ws: null, wsDelay: 1000, timer: null };
+
+function key() { try { return sessionStorage.getItem("sentinel_key") || ""; } catch { return ""; } }
+function setKey(k) { try { sessionStorage.setItem("sentinel_key", k); } catch {} }
+const urlKey = new URLSearchParams(location.search).get("key");
+if (urlKey) { setKey(urlKey); history.replaceState(null, "", location.pathname); }
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+
+async function api(path, opts = {}) {
+  const { quiet, ...init } = opts;
+  const res = await fetch(API + path, { ...init, credentials: "include", headers: { ...(init.headers || {}), ...(key() ? { "X-API-Key": key() } : {}), ...(init.body ? { "Content-Type": "application/json" } : {}) } });
+  if (res.status === 401) { if (me.login) goLogin(); else if (!quiet) askKey(); throw new Error("unauthorized"); }
+  if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(typeof d.detail === "string" ? d.detail : `${path} -> ${res.status}`); }
+  return res;
+}
+
+// ---------------------------------------------------------------- session
+const me = { user: null, role: "admin", login: false, permissions: [] };
+// The server enforces every permission; the dashboard only hides what the signed-in role cannot use.
+const can = (permission) => (me.permissions || []).includes(permission);
+function goLogin() { location.replace("login.html?next=" + encodeURIComponent(location.pathname)); }
+async function whoami() {
+  try {
+    const r = await fetch(API + "/v1/auth/me", { credentials: "include", headers: key() ? { "X-API-Key": key() } : {} });
+    if (r.status === 401) {
+      const cfg = await (await fetch(API + "/v1/auth/config")).json();
+      if (cfg.login_required) { me.login = true; return goLogin(); }
+    } else if (r.ok) Object.assign(me, await r.json());
+  } catch { /* the dashboard shows its own connection state */ }
+  $("#btnKey").hidden = me.login;
+  $("#btnImport").hidden = !can("import");
+  if (me.user) {
+    $("#userBox").hidden = false; $("#btnKey").hidden = true;
+    $("#userName").textContent = me.user; $("#userRole").textContent = me.label || me.role;
+    $("#avatar").textContent = me.user.slice(0, 1).toUpperCase();
+  }
+}
+$("#btnOut").onclick = async () => { try { await fetch(API + "/v1/auth/logout", { method: "POST", credentials: "include" }); } catch {} goLogin(); };
+$("#theme").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const t = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("sentinel_theme", t); } catch {}
+};
+
+function askKey() { const d = $("#keyDlg"); if (!d.open) d.showModal(); }
+$("#btnKey").onclick = askKey;
+$("#keyDlg").addEventListener("close", () => { if ($("#keyDlg").returnValue === "ok") { setKey($("#keyInput").value.trim()); location.reload(); } });
+
+// ---------------------------------------------------------------- rendering
+const fmtTime = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+const riskColor = (r) => `var(--${{ critical: "crit", high: "high", medium: "med", low: "low" }[r] || "ok"})`;
+
+function renderKpis() {
+  const s = state.stats; if (!s) return;
+  const cards = [
+    ["Events evaluated", s.total.toLocaleString(), ""],
+    ["Compliant", s.compliant.toLocaleString(), "ok"],
+    ["With violations", s.violations.toLocaleString(), s.violations ? "critical" : ""],
+    ["Compliance rate", s.compliance_rate + "%", s.compliance_rate >= 90 ? "ok" : s.compliance_rate >= 70 ? "medium" : "critical"],
+    ["Overall score", s.overall_score + "/100", s.overall_score >= 80 ? "ok" : s.overall_score >= 50 ? "medium" : "critical"],
+    ["Processed this run", (s.processed_total ?? 0).toLocaleString(), ""],
+    ["Queue depth", String(s.queue_depth ?? 0), ""],
+  ];
+  clear($("#kpis")).append(...cards.map(([l, v, c]) => h("div", { class: "card kpi" }, h("div", { class: "l" }, l), h("div", { class: "v " + c }, v))));
+}
+
+function renderServices() {
+  const box = clear($("#services")); const list = state.stats?.services || [];
+  if (!list.length) return box.append(h("div", { class: "empty" }, "No services reporting yet"));
+  for (const s of list) {
+    const color = s.score >= 80 ? "var(--ok)" : s.score >= 50 ? "var(--med)" : "var(--crit)";
+    box.append(h("div", { class: "svcrow" },
+      h("b", {}, s.service), h("b", { style: `color:${color};text-align:right` }, String(s.score)),
+      h("div", { class: "bar", style: "grid-column:1/-1" }, h("i", { style: `width:${s.score}%;background:${color}` })),
+      h("div", { class: "meta" }, `${s.open_issues} open issue${s.open_issues === 1 ? "" : "s"} · ${s.violations}/${s.events} events flagged`)));
+  }
+}
+
+function renderPillars() {
+  const box = clear($("#pillars")); const bp = state.stats?.by_pillar || {};
+  const max = Math.max(1, ...Object.values(bp));
+  for (const [k, label] of Object.entries(PILLARS)) {
+    const n = bp[k] || 0;
+    box.append(h("div", { style: "margin-bottom:11px" },
+      h("div", { style: "display:flex;justify-content:space-between" }, h("span", {}, label), h("b", {}, String(n))),
+      h("div", { class: "bar" }, h("i", { style: `width:${(n / max) * 100}%;background:var(--accent)` }))));
+  }
+  const clauses = state.stats?.by_clause || [];
+  if (clauses.length) box.append(h("div", { class: "kv" }, "Top clauses"), h("div", { class: "chips" }, clauses.slice(0, 6).map(c => h("span", { class: "chip" }, `${c.clause.replace("DPDPA ", "")} · ${c.count}`))));
+}
+
+function renderSeries() {
+  const box = clear($("#series")); const data = state.stats?.series || []; if (!data.length) return;
+  const W = 420, H = 90, bw = W / data.length; const max = Math.max(1, ...data.map(d => d.compliant + d.violation));
+  const ns = "http://www.w3.org/2000/svg"; const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H + 14}`); svg.setAttribute("width", "100%"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Events per minute, compliant versus violations");
+  data.forEach((d, i) => {
+    const ch = (d.compliant / max) * H, vh = (d.violation / max) * H;
+    const mk = (y, hh, c) => { const r = document.createElementNS(ns, "rect"); r.setAttribute("x", i * bw + 1); r.setAttribute("y", y); r.setAttribute("width", Math.max(1, bw - 2)); r.setAttribute("height", Math.max(0, hh)); r.setAttribute("fill", c); r.setAttribute("rx", 1.5); svg.append(r); };
+    mk(H - ch, ch, "var(--ok)"); mk(H - ch - vh, vh, "var(--crit)");
+  });
+  const lab = (x, t, a) => { const e = document.createElementNS(ns, "text"); e.setAttribute("x", x); e.setAttribute("y", H + 11); e.setAttribute("text-anchor", a); e.textContent = t; svg.append(e); };
+  lab(0, "-30m", "start"); lab(W, "now", "end");
+  box.append(svg, h("div", { class: "chips", style: "margin-top:6px" }, h("span", { class: "chip ok" }, "■ compliant"), h("span", { class: "chip critical" }, "■ violation")));
+}
+
+function renderIssues() {
+  const box = clear($("#issues")); const list = state.issues.filter(i => i.status !== "resolved");
+  $("#issueCount").textContent = String(list.length);
+  if (!list.length) return box.append(h("div", { class: "empty" }, "No open issues"));
+  for (const i of list.slice(0, 12)) {
+    const act = (label, status) => h("button", { class: "sm", onclick: () => setIssue(i.fingerprint, status) }, label);
+    box.append(h("div", { class: "issue" },
+      h("div", { class: "head" }, h("span", { class: "pill " + i.risk_level }, i.risk_level), h("b", { title: i.title }, i.title)),
+      h("div", { class: "sub" }, `${i.service} · ${i.rule_id} · ${i.clause.replace("DPDPA ", "")} · seen ${i.count}× · ${i.status}`),
+      can("triage") ? h("div", { class: "acts" }, i.status === "open" ? act("Acknowledge", "acknowledged") : null, act("Resolve", "resolved")) : null));
+  }
+}
+
+function renderModel(m) {
+  const streams = m.streams || [], md = m.model, box = clear($("#model"));
+  const up = streams.filter(s => s.connected), eps = up.reduce((a, s) => a + s.events_per_sec, 0).toFixed(1);
+  $("#streamPill").className = "pill " + (up.length ? "live" : "off");
+  $("#streamText").textContent = streams.length ? (up.length ? `${eps}/s live` : "reconnecting") : "no live source";
+  const banner = $("#banner");
+  const sim = m.simulator && m.simulator.enabled;
+  const has = (n) => streams.some(s => s.source === n);
+  banner.hidden = !streams.length && !sim && !state.offline;
+  banner.replaceChildren(
+    ...(state.offline ? [h("b", {}, "Offline mode: "), "everything runs on this computer with no internet, and nothing is saved. Every refresh starts again from zero and replays the bundled datasets through the real rule engine. All data is synthetic. "] : []),
+    ...(has("wikimedia") ? [h("b", {}, "Live data: "), "Wikimedia public recent-changes stream (services wiki-*). "] : []),
+    ...(has("github") ? [h("b", {}, "Live data: "), "GitHub public push events; the author email of each pushed commit (service github-commits; noreply addresses ignored, names and subjects never read). "] : []),
+    ...(streams.length ? ["Both are public by design and used as stand-ins for application telemetry; findings demonstrate the detectors on real streaming text and do not allege any violation by their operators. "] : []),
+    ...(sim ? [h("b", {}, "Simulated: "), "the signup, payment, kyc, order, support and ads services are generated fake traffic. "] : []),
+    "Evidence is masked and nothing raw is stored.");
+  const pct = (v) => Math.round(v * 100) + "%";
+  const bar = (label, v, color) => h("div", { class: "mrow" }, h("span", {}, label), h("b", {}, pct(v)), h("div", { class: "bar" }, h("i", { style: `width:${v * 100}%;background:${color}` })));
+  box.append(
+    ...(streams.length ? streams.map(st => h("div", { class: "mini", style: "margin-bottom:4px" },
+      h("b", { class: st.connected ? "ok" : "medium" }, st.source), ` · ${st.received.toLocaleString()} received · ${st.accepted.toLocaleString()} analysed · ${(st.skipped || 0).toLocaleString()} skipped · ${st.dropped.toLocaleString()} shed${st.last_error ? " · " + st.last_error : ""}`))
+      : [h("div", { class: "mini" }, "Set SENTINEL_STREAM=wikimedia,github to analyse live public feeds.")]),
+    h("div", { class: "sect" }, "Online model (weak supervision, test-then-train)"),
+    h("div", { class: "mini", style: "margin-bottom:8px" }, `${md.samples.toLocaleString()} events learned · ${md.positives.toLocaleString()} rule-labelled leaks · `, h("b", { class: md.trusted ? "ok" : "medium" }, md.trusted ? "trusted" : md.samples ? `warming up (${md.window_positives}/${md.min_positives} leaks seen in window)` : "idle")),
+    bar("Precision vs rules", md.precision, "var(--accent)"), bar("Recall vs rules", md.recall, "var(--accent)"), bar("F1", md.f1, md.f1 >= 0.7 ? "var(--ok)" : "var(--med)"),
+    h("div", { class: "mini" }, `Scored on the last ${md.window.toLocaleString()} unseen events. Review hints raised: ${md.suspects}. Agreement with rules, not ground truth.`),
+    h("div", { class: "sect" }, `Drift monitor · ${m.drift.alerts} alert${m.drift.alerts === 1 ? "" : "s"}`),
+    ...(m.drift.services.length ? m.drift.services.slice(0, 5).map(s => h("div", { class: "mrow" }, h("span", {}, s.service), h("span", { class: "mini" }, `now ${pct(s.last)} · baseline ${pct(s.baseline)}`))) : [h("div", { class: "mini" }, "Learning each service's normal PII rate…")]));
+  renderSources(streams);
+}
+
+// Where the real-time data comes from. Links were checked live; counts come from /v1/model when a source is enabled.
+const SOURCES = [
+  { id: "wikimedia", name: "Wikimedia EventStreams: recentchange", used: "Live. The model trains on it.",
+    what: "Every edit made across Wikipedia and sister projects, as a continuous public stream (no login).",
+    how: "Each human edit becomes a telemetry log line; the rules label it and the online model learns from it.",
+    links: [["Live stream", "https://stream.wikimedia.org/v2/stream/recentchange"], ["Documentation", "https://wikitech.wikimedia.org/wiki/Event_Platform/EventStreams"]] },
+  { id: "github", name: "GitHub REST API: public push events and commits", used: "Live. The model trains on it.",
+    what: "Recent public pushes; for each, the author email of the head commit. Real emails are common in commits.",
+    how: "Only a hashed repo id, branch and email are read (no names, subjects or owners); noreply addresses are ignored.",
+    links: [["Live feed", "https://api.github.com/events"], ["Documentation", "https://docs.github.com/en/rest/activity/events"]] },
+  { id: "considered", name: "Considered, not used yet", used: "Reference only.",
+    what: "Loghub (real system logs) and ai4privacy pii-masking-200k (labelled PII text) are static datasets that could add labelled training data later.",
+    how: "Not loaded by this build; listed so reviewers know the options.",
+    links: [["Loghub", "https://github.com/logpai/loghub"], ["ai4privacy dataset", "https://huggingface.co/datasets/ai4privacy/pii-masking-200k"]] },
+];
+
+function renderSources(streams) {
+  const live = Object.fromEntries((streams || []).map(s => [s.source, s]));
+  clear($("#sources")).append(...SOURCES.map(s => {
+    const st = live[s.id];
+    return h("div", { style: "margin-bottom:14px" },
+      h("div", {}, h("b", {}, s.name)),
+      h("div", { class: "mini" }, s.used, st ? ` Connected: ${st.connected ? "yes" : "no"} · ${st.accepted.toLocaleString()} events analysed.` : ""),
+      h("div", { class: "mini", style: "margin-top:4px" }, s.what),
+      h("div", { class: "mini", style: "margin-top:4px" }, s.how),
+      h("div", { class: "chips", style: "margin-top:6px" }, s.links.map(([label, url]) =>
+        h("a", { class: "chip", href: url, target: "_blank", rel: "noopener noreferrer", title: url }, label + " ↗"))));
+  }));
+}
+
+// ---------------------------------------------------------------- offline mode (SENTINEL_OFFLINE=1)
+async function initOffline() {
+  let st;
+  try { st = await (await api("/v1/offline/status", { quiet: true })).json(); } catch { return; }   // 404 when not in offline mode
+  state.offline = true;
+  for (const id of ["#liveCard", "#sourcesCard"]) $(id).hidden = true;
+  $("#offlineCard").hidden = false; $("#groupFilter").hidden = false;
+  $("#groupFilter").onchange = (e) => { state.group = e.target.value; renderFeed(); };
+  const autoplay = new URLSearchParams(location.search).get("autoplay") !== "0";
+  // A page load IS the reset: wipe the in-memory database, then replay every dataset from the start.
+  if (can("simulate")) { try { st = await (await api("/v1/offline/reset", { method: "POST", quiet: true, body: JSON.stringify({ autoplay }) })).json(); } catch { /* show what is there */ } }
+  renderOffline(st);
+  setInterval(() => loadOffline().catch(() => {}), 1500);
+}
+async function loadOffline() { renderOffline(await (await api("/v1/offline/status", { quiet: true })).json()); }
+async function offlineCall(path, body) { renderOffline(await (await api(path, { method: "POST", body: JSON.stringify(body || {}) })).json()); }
+function renderOffline(d) {
+  const sel = $("#groupFilter");
+  if (sel.options.length === 1) for (const g of d.groups) sel.append(h("option", { value: g.id }, g.title));
+  $("#offState").className = "pill" + (d.playing ? " live" : ""); $("#offState").textContent = d.playing ? "playing" : "ready";
+  const box = clear($("#offline"));
+  box.append(h("p", { class: "mini", style: "margin:0 0 10px" }, `Bundled datasets of synthetic events play at ${d.speed} events/s. Refreshing this page starts again from zero.`),
+    can("simulate") ? h("div", { class: "btnrow", style: "margin:0 0 6px" }, h("button", { class: "sm primary", onclick: () => offlineCall("/v1/offline/reset", { autoplay: true }) }, "↻ Replay all from zero"),
+      h("button", { class: "sm", onclick: () => offlineCall("/v1/offline/reset", { autoplay: false }) }, "Reset to zero")) : null);
+  for (const g of d.groups) {
+    const pct = g.total ? Math.min(100, Math.round((g.sent / g.total) * 100)) : 0;   // progress of the current play
+    box.append(h("div", { class: "modrow" },
+      h("div", {}, h("div", { class: "nm" }, g.title, " ", h("span", { class: "chip" }, g.section)), h("div", { class: "ds" }, g.description),
+        h("div", { class: "bar", style: "margin-top:6px" }, h("i", { style: `width:${pct}%;background:${g.violations ? "var(--high)" : "var(--ok)"}` }))),
+      h("div", { class: "mini", style: "text-align:right" }, h("b", { style: "color:var(--text)" }, `${g.sent}/${g.total}`), " played", h("br"), h("span", { class: g.violations ? "high" : "ok" }, `${g.violations} flagged so far`), " · ", g.state),
+      can("simulate") ? h("button", { class: "sm", disabled: g.state === "running" || g.state === "queued", onclick: () => offlineCall("/v1/offline/run/" + g.id) }, g.state === "done" ? "Run again" : "Run") : h("span", {})));
+  }
+}
+
+function visible(e) {
+  if (state.group && e.group !== state.group) return false;
+  if (state.filter === "violation") return e.status === "violation";
+  if (state.filter === "severe") return SEVERE.has(e.risk_level);
+  return true;
+}
+
+function eventRow(e, isNew) {
+  const top = e.violations?.[0];
+  const label = e.status === "violation" ? top.title : describe(e);
+  return h("div", { class: "row" + (isNew ? " new" : ""), tabindex: 0, role: "button", onclick: () => openDrawer(e), onkeydown: (k) => { if (k.key === "Enter") openDrawer(e); } },
+    h("span", { class: "t" }, fmtTime(e.ts)),
+    h("div", { class: "svc" }, e.service, h("small", {}, e.type + (e.group ? " · " + e.group : "") + (e.env !== "prod" ? " · " + e.env : ""))),
+    h("div", { class: "what" }, h("div", { class: "title" }, label),
+      h("div", { class: "clause" }, e.status === "violation" ? `${top.rule_id} · ${top.clause}${e.violations.length > 1 ? ` (+${e.violations.length - 1} more)` : ""}` : "no violations")),
+    e.status === "violation" ? h("span", { class: "pill " + e.risk_level }, `${e.risk_level} ${e.score}`) : h("span", { class: "pill compliant" }, "compliant"));
+}
+
+function describe(e) {
+  const s = e.summary || {};
+  switch (e.type) {
+    case "log": return s.message || "log line";
+    case "api_request": case "processing": return `${s.endpoint || "request"} · purpose ${s.purpose || "?"} · ${(s.fields || []).length} fields`;
+    case "schema": return `schema ${s.table}`;
+    case "erasure": return `erasure · ${(s.stores || []).length} stores checked`;
+    case "consent": return `consent ${s.action} · ${s.purpose}`;
+    case "transfer": return `transfer → ${s.destination}`;
+    default: return e.type;
+  }
+}
+
+function renderFeed() {
+  const box = clear($("#feed")); const rows = state.events.filter(visible);
+  if (!rows.length) return box.append(h("div", { class: "empty" }, "Waiting for events… send some to POST /v1/events"));
+  box.append(...rows.slice(0, 200).map(e => eventRow(e, false)));
+}
+
+function prependFeed(e) {
+  state.events.unshift(e); if (state.events.length > 400) state.events.length = 400;
+  if (!visible(e)) return;
+  const box = $("#feed"); if (box.firstChild && box.firstChild.classList.contains("empty")) clear(box);
+  box.prepend(eventRow(e, true)); while (box.children.length > 200) box.lastChild.remove();
+}
+
+function openDrawer(e) {
+  const d = clear($("#drawer"));
+  d.append(h("div", { style: "display:flex;align-items:center;gap:8px" },
+    h("h3", { style: "flex:1" }, e.status === "violation" ? "Violation details" : "Event details"),
+    h("button", { class: "sm", onclick: () => d.classList.remove("open") }, "Close")),
+    h("div", { class: "t" }, `${e.service} · ${e.type} · ${new Date(e.ts * 1000).toLocaleString()} · ${e.id}`));
+  if (!e.violations.length) d.append(h("p", { class: "ok" }, "✓ No DPDPA violations detected for this event."));
+  for (const v of e.violations) {
+    d.append(h("div", { class: "vio" },
+      h("h4", {}, h("span", { class: "pill " + v.risk_level }, `${v.risk_level} · ${v.score}`), v.title),
+      h("div", { class: "t" }, `${v.rule_id} · ${PILLARS[v.pillar] || v.pillar} · inline action: ${v.action}`),
+      h("div", { class: "kv" }, "Regulatory clause"), h("div", {}, h("b", {}, v.clause), " - ", v.clause_text),
+      h("div", { class: "kv" }, "Indicative exposure"), h("div", {}, v.penalty_ref || "-"),
+      h("div", { class: "kv" }, "Evidence (masked)"), h("div", { class: "chips" }, v.evidence.map(x => h("span", { class: "chip" }, x))),
+      h("div", { class: "kv" }, "Remediation"), h("div", {}, v.remediation),
+      v.snippet ? h("div", {}, h("div", { class: "kv" }, "Suggested fix"), h("pre", {}, v.snippet),
+        h("button", { class: "sm", style: "margin-top:6px", onclick: (ev) => { navigator.clipboard?.writeText(v.snippet); ev.target.textContent = "Copied"; } }, "Copy fix")) : null));
+  }
+  d.append(h("div", { class: "kv" }, "Redacted event summary"), h("pre", {}, JSON.stringify(e.summary, null, 2)));
+  d.classList.add("open");
+}
+document.addEventListener("keydown", (k) => { if (k.key === "Escape") $("#drawer").classList.remove("open"); });
+
+async function setIssue(fp, status) {
+  await api(`/v1/issues/${fp}/status`, { method: "POST", body: JSON.stringify({ status }) });
+  await Promise.all([loadIssues(), loadStats()]);
+}
+
+// ---------------------------------------------------------------- data
+async function loadStats() { state.stats = await (await api("/v1/stats")).json(); renderKpis(); renderServices(); renderPillars(); renderSeries(); }
+async function loadIssues() { state.issues = await (await api("/v1/issues")).json(); renderIssues(); }
+async function loadModel() { renderModel(await (await api("/v1/model", { quiet: true })).json()); }
+async function loadEvents() { state.events = await (await api("/v1/events?limit=200")).json(); renderFeed(); }
+// Throttle, not debounce: a debounce never fires while events keep arriving, so the numbers would freeze during a busy stream.
+function scheduleRefresh() {
+  if (state.timer) return;
+  state.timer = setTimeout(() => { state.timer = null; loadStats().catch(() => {}); loadIssues().catch(() => {}); }, 700);
+}
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const base = API ? (/^http/.test(API) ? API.replace(/^http/, "ws") : `${proto}://${location.host}${API}`) : `${proto}://${location.host}`;
+  const ws = new WebSocket(`${base}/ws${key() ? "?key=" + encodeURIComponent(key()) : ""}`);
+  state.ws = ws;
+  ws.onopen = () => { state.wsDelay = 1000; setConn(true); };
+  ws.onclose = () => { setConn(false); setTimeout(connect, state.wsDelay = Math.min(state.wsDelay * 2, 15000)); };
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.kind === "result") {
+      window.WT?.onEvent(msg.event, m.data.length);              // pipeline animation and throughput counters
+      if (state.paused) state.events.unshift(msg.event);          // paused: keep collecting, redraw on resume
+      else { prependFeed(msg.event); scheduleRefresh(); }
+    } else if (msg.kind === "issue") scheduleRefresh();
+    else if (msg.kind === "reset") {                              // offline mode: someone restarted from zero
+      state.events = []; renderFeed(); window.WT?.reset(); loadStats().catch(() => {}); loadIssues().catch(() => {});
+    }
+  };
+}
+function setConn(on) { $("#conn").className = "pill " + (on ? "live" : "off"); $("#connText").textContent = on ? "live" : "reconnecting"; }
+
+for (const b of document.querySelectorAll("#filters button")) b.onclick = () => {
+  state.filter = b.dataset.f; document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("on", x === b)); renderFeed();
+};
+
+async function download(url, name, type) {
+  const res = await api(url); const blob = new Blob([await res.text()], { type });
+  const a = h("a", { href: URL.createObjectURL(blob), download: name }); a.click(); URL.revokeObjectURL(a.href);
+}
+$("#btnMd").onclick = () => download("/v1/report?format=md", "dpdpa-compliance-report.md", "text/markdown");
+$("#btnJson").onclick = () => download("/v1/report", "dpdpa-compliance-report.json", "application/json");
+
+// ---------------------------------------------------------------- demo panel (only when the server runs with SENTINEL_DEMO=1)
+async function initDemo() {
+  if (!can("simulate")) return;
+  let list; try { list = await (await api("/v1/demo/scenarios", { quiet: true })).json(); } catch { return; }
+  $("#demoCard").hidden = false;
+  const box = $("#scn");
+  for (const s of list) box.append(h("button", { class: "sm " + s.kind, onclick: () => api(`/v1/demo/scenario/${s.name}`, { method: "POST" }) }, (s.kind === "bad" ? "⚠ " : "✓ ") + s.label));
+  let t = null;
+  $("#auto").onchange = (e) => {
+    clearInterval(t); if (!e.target.checked) return;
+    t = setInterval(() => { const pool = Math.random() < 0.3 ? list.filter(x => x.kind === "bad") : list.filter(x => x.kind === "good"); api(`/v1/demo/scenario/${pool[Math.floor(Math.random() * pool.length)].name}`, { method: "POST" }).catch(() => {}); }, 1200);
+  };
+}
+
+// ---------------------------------------------------------------- import from desktop
+const imp = { file: null, tab: "file", ready: false };
+async function openImport() {
+  if (!imp.ready) {
+    imp.ready = true;
+    try { for (const p of await (await api("/v1/purposes", { quiet: true })).json()) $("#impPurpose").append(h("option", { value: p.name }, `${p.name} - ${p.description}`)); } catch {}
+  }
+  $("#impResult").hidden = true; $("#impDlg").showModal();
+}
+function pickFile(f) {
+  if (!f) return;
+  const res = $("#impResult");
+  if (f.size > 5_000_000) { imp.file = null; $("#fname").textContent = ""; res.className = "result err"; res.textContent = "That file is larger than 5 MB."; res.hidden = false; return; }
+  imp.file = f; res.hidden = true;
+  $("#fname").textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
+  if (!$("#impSvc").value) $("#impSvc").placeholder = "import-" + f.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+$("#btnImport").onclick = openImport;
+$("#impClose").onclick = () => $("#impDlg").close();
+$("#drop").onclick = () => $("#fileIn").click();
+$("#drop").onkeydown = (k) => { if (k.key === "Enter" || k.key === " ") { k.preventDefault(); $("#fileIn").click(); } };
+$("#fileIn").onchange = (e) => pickFile(e.target.files[0]);
+for (const ev of ["dragenter", "dragover"]) $("#drop").addEventListener(ev, (e) => { e.preventDefault(); $("#drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) $("#drop").addEventListener(ev, (e) => { e.preventDefault(); $("#drop").classList.remove("over"); });
+$("#drop").addEventListener("drop", (e) => pickFile(e.dataTransfer.files[0]));
+for (const b of document.querySelectorAll("#impTabs button")) b.onclick = () => {
+  imp.tab = b.dataset.tab; document.querySelectorAll("#impTabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("#tabFile").hidden = imp.tab !== "file"; $("#tabPaste").hidden = imp.tab !== "paste";
+};
+$("#impGo").onclick = async () => {
+  const res = $("#impResult"), btn = $("#impGo");
+  const fail = (msg) => { res.className = "result err"; res.textContent = msg; res.hidden = false; };
+  let content, filename;
+  if (imp.tab === "file") { if (!imp.file) return fail("Choose a file first."); content = await imp.file.text(); filename = imp.file.name; }
+  else { content = $("#pasteIn").value; filename = "pasted.txt"; if (!content.trim()) return fail("Paste some text first."); }
+  btn.disabled = true; btn.textContent = "Analysing…";
+  try {
+    const out = await (await api("/v1/import", { method: "POST", quiet: true, body: JSON.stringify({
+      filename, content, kind: $("#impKind").value, service: $("#impSvc").value.trim() || null, env: $("#impEnv").value,
+      purpose: $("#impPurpose").value || null, scan_values: $("#impScan").checked }) })).json();
+    res.className = "result"; clear(res).append(
+      h("b", { class: "ok" }, `✓ ${out.accepted} event${out.accepted === 1 ? "" : "s"} sent for analysis`), ` as ${out.kind} from service `, h("b", {}, out.service || "-"), ". Results appear in the live feed.",
+      ...(out.rejected ? [h("div", { class: "medium", style: "margin-top:6px" }, `${out.rejected} could not be read:`), h("ul", {}, out.errors.map(e => h("li", {}, `#${e.index + 1}: ${e.detail}`)))] : []),
+      ...(out.notes.length ? [h("ul", {}, out.notes.map(n => h("li", {}, n)))] : []));
+    res.hidden = false;
+  } catch (e) { fail(e.message === "unauthorized" ? "Your session has expired. Sign in again." : e.message); }
+  btn.disabled = false; btn.textContent = "Analyse";
+};
+
+(async function boot() {
+  renderSources([]);
+  await whoami();
+  await initOffline();
+  try { await Promise.all([loadStats(), loadIssues(), loadEvents()]); } catch (e) { console.warn(e); }
+  connect(); if (!state.offline) initDemo();   // offline mode plays its bundled datasets instead of demo scenarios
+  window.WT?.init();
+  loadModel().catch(() => {});
+  setInterval(() => loadModel().catch(() => {}), 4000);
+  setInterval(() => loadStats().catch(() => {}), 30000);
+})();
+</script>
+<script src="watchtower.js"></script>
+</body>
+</html>

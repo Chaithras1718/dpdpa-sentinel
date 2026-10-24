@@ -1,0 +1,18 @@
+{
+  "id": "retention-erasure",
+  "title": "Retention and erasure",
+  "section": "§8(7), §12(3)",
+  "description": "A table of customer contacts with no expiry policy, Aadhaar and PAN columns stored in plaintext, and erasure requests that leave data behind in the analytics warehouse and a backup store, one of them long overdue.",
+  "events": [
+    {"service": "data-platform", "type": "schema", "table": "customers_backup",
+     "columns": [{"name": "email"}, {"name": "phone"}, {"name": "dob"}]},
+    {"service": "customer-db", "type": "schema", "table": "kyc_documents", "retention": {"ttl_days": 365},
+     "columns": [{"name": "user_id"}, {"name": "aadhaar_number", "encrypted": false}, {"name": "pan_number", "encrypted": false}]},
+    {"service": "privacy-service", "type": "erasure", "principal_id": "cust_e1", "requested_at": "{now-7200}",
+     "stores": [{"name": "primary_db", "status": "cleared"}, {"name": "analytics_warehouse", "status": "residual", "residual_records": 14}, {"name": "search_index", "status": "pending"}]},
+    {"service": "privacy-service", "type": "erasure", "principal_id": "cust_e2", "requested_at": "{now-432000}",
+     "stores": [{"name": "primary_db", "status": "cleared"}, {"name": "backup_store", "status": "residual", "residual_records": 3}]},
+    {"service": "privacy-service", "type": "erasure", "principal_id": "cust_e3", "requested_at": "{now-1800}",
+     "stores": [{"name": "primary_db", "status": "cleared"}, {"name": "analytics_warehouse", "status": "cleared"}, {"name": "search_index", "status": "cleared"}]}
+  ]
+}

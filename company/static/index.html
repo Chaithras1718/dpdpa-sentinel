@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopEasy</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --text:#171a2b; --muted:#5d6480; --line:#e1e4ef; --brand:#e4572e; --brand2:#2b3a67; --ok:#17855b; --bad:#c62f3d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12141f; --card:#1b1e2d; --text:#eceefa; --muted:#9aa1bd; --line:#2c3050; --ok:#3ecf8e; --bad:#ff6b78; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:18px; padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; position:sticky; top:0; z-index:5; }
+  .logo { font-weight:800; font-size:20px; color:var(--brand); letter-spacing:-.3px; }
+  nav { display:flex; gap:16px; flex:1; flex-wrap:wrap; }
+  nav a { color:var(--muted); text-decoration:none; font-weight:500; }
+  nav a:hover { color:var(--text); }
+  .staff { padding:6px 12px; border:1px solid var(--line); border-radius:8px; color:var(--muted); text-decoration:none; font-size:13px; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:28px; margin:8px 0 4px; letter-spacing:-.4px; } h2 { font-size:20px; margin:0 0 12px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  section { margin-bottom:34px; scroll-margin-top:80px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .product h3 { margin:0 0 4px; font-size:16px; } .price { font-weight:700; color:var(--brand2); }
+  @media (prefers-color-scheme: dark) { .price { color:#9db4ff; } }
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  label { display:block; font-size:13px; font-weight:600; margin:12px 0 4px; }
+  input, select, textarea { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  input[type=checkbox] { width:auto; margin-right:8px; } input[type=number] { width:70px; }
+  .check { display:flex; align-items:flex-start; font-size:13px; color:var(--muted); margin-top:12px; font-weight:400; }
+  button { font:inherit; font-weight:600; padding:9px 16px; border-radius:8px; border:1px solid var(--brand); background:var(--brand); color:#fff; cursor:pointer; }
+  button.alt { background:transparent; color:var(--text); border-color:var(--line); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:760px) { .cols { grid-template-columns:1fr; } }
+  .msg { margin-top:12px; padding:10px 12px; border-radius:8px; font-size:14px; display:none; }
+  .msg.ok { display:block; background:color-mix(in srgb,var(--ok) 14%,transparent); color:var(--ok); border:1px solid var(--ok); }
+  .msg.err { display:block; background:color-mix(in srgb,var(--bad) 12%,transparent); color:var(--bad); border:1px solid var(--bad); }
+  .cart { margin:0; padding:0; list-style:none; } .cart li { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--line); }
+  .notice { font-size:13px; color:var(--muted); } .notice li { margin-bottom:4px; }
+  footer { text-align:center; color:var(--muted); font-size:12.5px; padding:20px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">ShopEasy</span>
+  <nav><a href="#shop">Shop</a><a href="#account">Create account</a><a href="#order">Place order</a><a href="#privacy">My privacy</a></nav>
+  <a class="staff" href="/staff">Staff login</a>
+</header>
+
+<main>
+  <h1>Everyday things, delivered.</h1>
+  <p class="sub">A demo store. Everything you do here is monitored by DPDPA Sentinel, and you control your data in <a href="#privacy">My privacy</a>.</p>
+
+  <section id="shop">
+    <h2>Shop</h2>
+    <div class="grid" id="products"></div>
+  </section>
+
+  <div class="cols">
+    <section id="account">
+      <h2>Create your account</h2>
+      <form class="card" id="signupForm">
+        <label for="s_name">Full name</label><input id="s_name" required minlength="2" maxlength="80" autocomplete="name">
+        <label for="s_email">Email</label><input id="s_email" type="email" required autocomplete="email">
+        <label for="s_phone">Mobile number</label><input id="s_phone" required inputmode="numeric" placeholder="10 digits" autocomplete="tel">
+        <div id="idFields" hidden>
+          <label for="s_dob">Date of birth</label><input id="s_dob" type="date">
+          <label for="s_aadhaar">Aadhaar number (for faster verification)</label><input id="s_aadhaar" inputmode="numeric" maxlength="12" placeholder="12 digits">
+        </div>
+        <label class="check"><input type="checkbox" id="s_news"><span>Yes, email me offers. I can withdraw this consent at any time in My privacy.</span></label>
+        <p class="notice">We use your name, email and mobile number only to create and secure your account.</p>
+        <button type="submit">Create account</button>
+        <div class="msg" id="signupMsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section id="order">
+      <h2>Place an order</h2>
+      <form class="card" id="orderForm">
+        <ul class="cart" id="cart"><li class="notice">Your cart is empty. Add items above.</li></ul>
+        <label for="o_email">Account email</label><input id="o_email" type="email" required>
+        <label for="o_addr">Delivery address</label><input id="o_addr" required minlength="5" maxlength="200" autocomplete="street-address">
+        <label for="o_pin">Pincode</label><input id="o_pin" required pattern="\d{6}" inputmode="numeric" maxlength="6">
+        <label for="o_method">Pay with</label>
+        <select id="o_method"><option value="upi">UPI</option><option value="card">Card (tokenised)</option></select>
+        <label for="o_ref" id="o_ref_l">UPI ID</label><input id="o_ref" required maxlength="64" placeholder="name@bank">
+        <p class="notice">Card numbers never reach our servers; your bank's checkout gives us a token.</p>
+        <button type="submit" id="orderBtn" disabled>Pay and place order</button>
+        <div class="msg" id="orderMsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+  </div>
+
+  <section id="privacy">
+    <h2>My privacy</h2>
+    <div class="cols">
+      <form class="card" id="unsubForm">
+        <h3 style="margin-top:0">Stop marketing emails</h3>
+        <label for="u_email">Account email</label><input id="u_email" type="email" required>
+        <div class="row"><button type="submit" class="alt">Withdraw newsletter consent</button></div>
+        <div class="msg" id="unsubMsg" role="status" aria-live="polite"></div>
+      </form>
+      <form class="card" id="eraseForm">
+        <h3 style="margin-top:0">Delete my data</h3>
+        <label for="e_email">Account email</label><input id="e_email" type="email" required>
+        <p class="notice">Our privacy team will erase your personal data from all our systems. Order records needed for tax are kept without your identity.</p>
+        <div class="row"><button type="submit" class="alt">Request deletion</button></div>
+        <div class="msg" id="eraseMsg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">What we collect, and why</h3>
+      <ul class="notice">
+        <li><b>Account creation:</b> name, email, mobile number.</li>
+        <li><b>Newsletter (only with your consent):</b> name, email.</li>
+        <li><b>Order fulfilment:</b> email, delivery address, pincode, items.</li>
+        <li><b>Payment:</b> name, email, amount, and a payment token. Never card numbers.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<footer>ShopEasy is a fictional company used to demonstrate DPDPA Sentinel. Do not enter real personal data.</footer>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const cart = new Map();
+let products = [];
+
+async function call(path, body) {
+  const res = await fetch(path, { method: body ? "POST" : "GET", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(Array.isArray(d) ? d.map(x => (x.msg || "").replace(/^Value error, /, "")).join("; ") : (d || "Something went wrong"));
+  }
+  return data;
+}
+function say(id, text, ok) { const el = $(id); el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; }
+const rupees = (n) => "₹" + n.toLocaleString("en-IN");
+
+function renderProducts() {
+  const box = $("#products"); box.replaceChildren();
+  for (const p of products) {
+    const qty = el("input", { type: "number", min: 1, max: Math.min(20, p.stock), value: 1, ariaLabel: "Quantity for " + p.name });
+    const add = el("button", { type: "button", textContent: "Add" });
+    add.onclick = () => { cart.set(p.id, Math.min(20, (cart.get(p.id) || 0) + Math.max(1, +qty.value || 1))); renderCart(); };
+    box.append(el("div", { className: "card product" }, el("h3", { textContent: p.name }),
+      el("div", { className: "price", textContent: rupees(p.price) }), el("div", { className: "notice", textContent: p.stock + " in stock" }),
+      el("div", { className: "row" }, qty, add)));
+  }
+}
+function renderCart() {
+  const list = $("#cart"); list.replaceChildren(); let total = 0;
+  for (const [id, q] of cart) {
+    const p = products.find(x => x.id === id); total += p.price * q;
+    const rm = el("button", { type: "button", className: "alt", textContent: "Remove" }); rm.style.padding = "2px 8px";
+    rm.onclick = () => { cart.delete(id); renderCart(); };
+    list.append(el("li", {}, el("span", { textContent: `${p.name} × ${q}` }), el("span", {}, rupees(p.price * q) + " ", rm)));
+  }
+  if (!cart.size) list.append(el("li", { className: "notice", textContent: "Your cart is empty. Add items above." }));
+  else list.append(el("li", {}, el("b", { textContent: "Total" }), el("b", { textContent: rupees(total) })));
+  $("#orderBtn").disabled = !cart.size;
+}
+
+$("#o_method").onchange = (e) => {
+  const upi = e.target.value === "upi";
+  $("#o_ref_l").textContent = upi ? "UPI ID" : "Card token from your bank";
+  $("#o_ref").placeholder = upi ? "name@bank" : "tok_...";
+};
+
+$("#signupForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = { name: $("#s_name").value, email: $("#s_email").value, phone: $("#s_phone").value, newsletter: $("#s_news").checked };
+  if (!$("#idFields").hidden) { if ($("#s_dob").value) body.dob = $("#s_dob").value; if ($("#s_aadhaar").value) body.aadhaar = $("#s_aadhaar").value; }
+  try { const r = await call("/api/signup", body); say("#signupMsg", r.message, true); e.target.reset(); }
+  catch (err) { say("#signupMsg", err.message, false); }
+};
+$("#orderForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = { email: $("#o_email").value, items: [...cart].map(([product_id, qty]) => ({ product_id, qty })),
+    address: $("#o_addr").value, pincode: $("#o_pin").value, pay_method: $("#o_method").value, pay_ref: $("#o_ref").value };
+  try { const r = await call("/api/orders", body); say("#orderMsg", `Order ${r.order_id} placed. Total ${rupees(r.total)}. Payment ${r.payment_ref}.`, true); cart.clear(); renderCart(); e.target.reset(); await load(); }
+  catch (err) { say("#orderMsg", err.message, false); }
+};
+$("#unsubForm").onsubmit = async (e) => { e.preventDefault(); try { say("#unsubMsg", (await call("/api/newsletter/unsubscribe", { email: $("#u_email").value })).message, true); } catch (err) { say("#unsubMsg", err.message, false); } };
+$("#eraseForm").onsubmit = async (e) => { e.preventDefault(); try { say("#eraseMsg", (await call("/api/erasure-request", { email: $("#e_email").value })).message, true); } catch (err) { say("#eraseMsg", err.message, false); } };
+
+async function load() {
+  products = await call("/api/products"); renderProducts(); renderCart();
+  try { $("#idFields").hidden = !(await call("/api/public/config")).signup_collects_id; } catch {}
+}
+load();
+setInterval(() => call("/api/public/config").then(c => { $("#idFields").hidden = !c.signup_collects_id; }).catch(() => {}), 5000);
+</script>
+</body>
+</html>

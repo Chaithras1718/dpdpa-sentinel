@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopEasy Admin</title>
+<style>
+  :root { --bg:#f3f4f9; --card:#fff; --text:#171a2b; --muted:#5d6480; --line:#e1e4ef; --brand:#2b3a67; --accent:#e4572e; --ok:#17855b; --bad:#c62f3d; --warn:#a86a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12141f; --card:#1b1e2d; --text:#eceefa; --muted:#9aa1bd; --line:#2c3050; --brand:#9db4ff; --ok:#3ecf8e; --bad:#ff6b78; --warn:#f0b64a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  a { color:var(--brand); }
+  .login { max-width:380px; margin:12vh auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 10px; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; font-size:13px; }
+  input, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  button { font:inherit; font-weight:600; padding:7px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.alt { background:transparent; color:var(--text); border-color:var(--line); } button.sm { padding:3px 9px; font-size:12px; }
+  .bar { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .brand { font-weight:800; color:var(--accent); } .role { padding:2px 10px; border-radius:999px; background:var(--brand); color:var(--bg); font-size:12px; font-weight:700; } .grow { flex:1; }
+  main { max-width:1200px; margin:18px auto; padding:0 16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .stats .card { margin:0; } .stat b { display:block; font-size:28px; letter-spacing:-.5px; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); } .wrap { overflow-x:auto; }
+  .tag { padding:1px 8px; border-radius:6px; font-size:12px; font-weight:600; border:1px solid var(--line); }
+  .tag.ok { color:var(--ok); border-color:var(--ok); } .tag.bad { color:var(--bad); border-color:var(--bad); } .tag.warn { color:var(--warn); border-color:var(--warn); }
+  .msg { margin-top:10px; padding:9px 12px; border-radius:8px; display:none; }
+  .msg.ok { display:block; border:1px solid var(--ok); color:var(--ok); } .msg.err { display:block; border:1px solid var(--bad); color:var(--bad); }
+  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; } .row > div { flex:1; min-width:140px; }
+  .empty { color:var(--muted); padding:10px 0; } .live { color:var(--ok); font-size:12px; }
+  td select { width:auto; min-width:210px; } .perm { display:inline-block; margin:1px 3px 1px 0; padding:0 7px; border:1px solid var(--line); border-radius:6px; font-size:12px; }
+  .perm.engine { color:var(--accent); border-color:var(--accent); font-weight:700; }
+</style>
+</head>
+<body>
+<div id="loginView" class="login" hidden>
+  <div class="card">
+    <h1>ShopEasy admin</h1>
+    <p class="muted small">Administrators only. Here you approve new people and decide what each role can open.</p>
+    <form id="loginForm">
+      <label for="l_user">Username</label><input id="l_user" autocomplete="username" required>
+      <label for="l_pass">Password</label><input id="l_pass" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button type="submit">Sign in</button> </div>
+      <div class="msg" id="loginMsg" role="alert"></div>
+    </form>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <div class="bar"><span class="brand">ShopEasy</span><span class="muted">Admin</span><span class="grow"></span>
+    <a id="engineBtn" class="small" target="_blank" rel="noopener" style="font-weight:700">Open DPDPA engine ↗</a>
+    <span class="live">● live</span><span id="who"></span><span class="role">Administrator</span>
+    <button class="alt sm" id="logout">Sign out</button></div>
+  <main>
+    <div class="stats" id="stats"></div>
+    <div class="msg" id="note" role="status"></div>
+    <div class="card"><h2>Waiting for a role</h2><p class="muted small">People who created an account on the login page appear here within seconds. Pick a role and approve.</p><div class="wrap" id="pending"></div></div>
+    <div class="card"><h2>All accounts</h2><div class="wrap" id="accounts"></div></div>
+    <div class="card"><h2>Add an account yourself</h2>
+      <form id="addForm" class="row">
+        <div><label>Username</label><input id="a_user" pattern="[a-z][a-z0-9_.\-]{2,31}" required></div>
+        <div><label>Full name</label><input id="a_name" minlength="2" required></div>
+        <div><label>Role</label><select id="a_role"></select></div>
+        <div><label>Password (6 digits)</label><input id="a_pass" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></div>
+        <div style="flex:0"><button type="submit">Create</button></div>
+      </form></div>
+    <div class="card"><h2>Store tools</h2>
+      <div class="row">
+        <div><button id="newsBtn" class="alt">Send newsletter now</button><div class="muted small">Emails everyone who consented. Sentinel checks each send against the consent on record.</div></div>
+        <div style="flex:2"><div class="row"><div><label>Customers</label><input id="g_c" type="number" value="5" min="0" max="50"></div><div><label>Orders</label><input id="g_o" type="number" value="5" min="0" max="50"></div><div style="flex:0"><button id="genBtn" class="alt">Generate shoppers</button></div></div><div class="muted small">Creates clearly fake customers and orders through the real store code, so the telemetry is genuine.</div></div>
+      </div></div>
+    <div class="card"><h2>Engineering switches (fault injection)</h2><p class="muted small">Each switch models a real developer mistake. Flip one, do the action it describes, then watch DPDPA Sentinel flag it. Simulated: no real data leaves this machine.</p><div id="switches"></div></div>
+    <div class="card"><h2>Who can open what</h2><p class="muted small">This is exactly what the server enforces. The orange tag marks the right to enter the DPDPA Sentinel engine.</p><div class="wrap" id="matrix"></div></div>
+    <div class="card"><h2>Recent activity</h2><div class="wrap" id="activity"></div></div>
+  </main>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (t) => t ? new Date(t * 1000).toLocaleString() : "";
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids.flat().filter(k => k != null)); return e; }
+async function api(path, body) {
+  const res = await fetch(path, { method: body !== undefined ? "POST" : "GET", headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const d = data.detail; throw Object.assign(new Error(Array.isArray(d) ? d.map(x => (x.msg || "").replace(/^Value error, /, "")).join("; ") : (d || "Request failed")), { status: res.status }); }
+  return data;
+}
+function say(box, text, ok) { box.textContent = text; box.className = "msg " + (ok ? "ok" : "err"); }
+function table(rows, cols, empty) {
+  if (!rows.length) return el("div", { className: "empty", textContent: empty || "Nothing here." });
+  return el("table", {}, el("thead", {}, el("tr", {}, cols.map(c => el("th", { textContent: c.h })))), el("tbody", {}, rows.map(r => el("tr", {}, cols.map(c => el("td", {}, c.f(r)))))));
+}
+
+let roles = [], timer = null;
+const label = (r) => (roles.find(x => x.role === r) || {}).label || r;
+
+function roleSelect(current, onPick, includePending) {
+  const sel = el("select", {}, roles.filter(r => includePending || r.role !== "pending").map(r => el("option", { value: r.role, textContent: r.label, selected: r.role === current })));
+  sel.onchange = () => onPick(sel);
+  return sel;
+}
+async function change(id, body, okText) { try { await api(`/api/staff/users/${id}/access`, body); say($("#note"), okText, true); refresh(true); } catch (e) { say($("#note"), e.message, false); refresh(true); } }
+
+async function refresh(force) {
+  if (!force && document.activeElement && document.activeElement.tagName === "SELECT") return;  // do not yank a dropdown while it is open
+  let users;
+  try { users = await api("/api/staff/users"); } catch (e) { if (e.status === 401 || e.status === 403) return show(false); return; }
+  const pending = users.filter(u => u.role === "pending" && u.active);
+  $("#stats").replaceChildren(...[["Accounts", users.length], ["Waiting for a role", pending.length], ["Active", users.filter(u => u.active).length], ["Disabled", users.filter(u => !u.active).length]]
+    .map(([l, v]) => el("div", { className: "card stat" }, el("span", { className: "muted small", textContent: l }), el("b", { textContent: v }))));
+
+  $("#pending").replaceChildren(table(pending, [
+    { h: "username", f: u => u.username }, { h: "name", f: u => u.full_name },
+    { h: "give role", f: u => { const sel = roleSelect("support", () => {}, false); sel.id = "pick" + u.id; return sel; } },
+    { h: "", f: u => { const b = el("button", { className: "sm", textContent: "Approve" }); b.onclick = () => { const r = $("#pick" + u.id).value; change(u.id, { role: r }, `${u.username} approved as ${label(r)}. They can sign in now.`); }; return b; } },
+  ], "No one is waiting."));
+
+  $("#accounts").replaceChildren(table(users, [
+    { h: "username", f: u => u.username }, { h: "name", f: u => u.full_name },
+    { h: "role", f: u => roleSelect(u.role, sel => change(u.id, { role: sel.value }, `${u.username} is now ${label(sel.value)}.`), true) },
+    { h: "status", f: u => el("span", { className: "tag " + (u.active ? "ok" : "bad"), textContent: u.active ? "active" : "disabled" }) },
+    { h: "", f: u => el("span", {},
+        (() => { const b = el("button", { className: "alt sm", textContent: u.active ? "Disable" : "Enable" }); b.onclick = () => change(u.id, { active: !u.active }, `${u.username} ${u.active ? "disabled" : "enabled"}.`); return b; })(), " ",
+        (() => { const b = el("button", { className: "alt sm", textContent: "Reset password" }); b.onclick = async () => { const p = prompt(`New 6-digit password for ${u.username}:`); if (p === null) return; try { await api(`/api/staff/users/${u.id}/password`, { password: p }); say($("#note"), `Password for ${u.username} changed.`, true); } catch (e) { say($("#note"), e.message, false); } }; return b; })()) },
+  ]));
+
+  const act = await api("/api/staff/activity").catch(() => []);
+  $("#activity").replaceChildren(table(act, [{ h: "when", f: x => fmt(x.at) }, { h: "who", f: x => `${x.actor || "-"} (${x.role || "-"})` }, { h: "action", f: x => x.action }, { h: "detail", f: x => x.detail || "" }]));
+}
+
+async function show(ok, user) {
+  $("#loginView").hidden = ok; $("#appView").hidden = !ok; clearInterval(timer);
+  if (!ok) return;
+  $("#who").textContent = user.full_name; $("#engineBtn").href = user.sentinel_url || "http://127.0.0.1:8000/";
+  roles = await api("/api/staff/roles");
+  $("#a_role").replaceChildren(...roles.filter(r => r.role !== "pending").map(r => el("option", { value: r.role, textContent: r.label })));
+  $("#matrix").replaceChildren(table(roles, [{ h: "role", f: r => r.label }, { h: "can open", f: r => r.permissions.length ? r.permissions.map(p => el("span", { className: "perm" + (p === "sentinel" ? " engine" : ""), textContent: p === "sentinel" ? "DPDPA engine" : p })) : "nothing yet" }]));
+  loadSwitches();
+  await refresh(true); timer = setInterval(refresh, 4000);
+}
+async function loadSwitches() {
+  try {
+    const items = await api("/api/staff/settings");
+    $("#switches").replaceChildren(...items.map(s => {
+      const cb = el("input", { type: "checkbox", checked: s.value, style: "width:auto" });
+      cb.onchange = async () => { try { await api("/api/staff/settings", { key: s.key, value: cb.checked }); say($("#note"), `${s.title}: ${cb.checked ? "ON" : "OFF"}`, true); } catch (e) { cb.checked = !cb.checked; say($("#note"), e.message, false); } };
+      return el("div", { className: "row", style: "padding:10px 0;border-bottom:1px solid var(--line);align-items:start" }, el("div", { style: "flex:0" }, cb), el("div", { style: "flex:1" }, el("b", { textContent: s.title }), el("div", { className: "muted small", textContent: s.description }), el("div", { className: "small", style: "color:var(--warn)", textContent: "Sentinel should raise: " + s.expected })));
+    }));
+  } catch (e) { $("#switches").textContent = e.message; }
+}
+$("#newsBtn").onclick = async () => { try { const r = await api("/api/staff/newsletter/send", {}); say($("#note"), `Newsletter job: ${r.recipients} recipients from ${r.source}.`, true); } catch (e) { say($("#note"), e.message, false); } };
+$("#genBtn").onclick = async () => { try { const r = await api("/api/staff/demo-traffic", { customers: +$("#g_c").value, orders: +$("#g_o").value }); say($("#note"), `Created ${r.customers_created} synthetic customers and ${r.orders_placed} orders.`, true); } catch (e) { say($("#note"), e.message, false); } };
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const u = await api("/api/admin/login", { username: $("#l_user").value, password: $("#l_pass").value }); $("#l_pass").value = "";
+    if (u.role !== "admin") { await api("/api/admin/logout", {}); throw new Error("This page is for administrators. Use the staff sign-in instead."); }
+    await show(true, u);
+  } catch (err) { say($("#loginMsg"), err.message, false); }
+};
+$("#logout").onclick = async () => { await api("/api/admin/logout", {}); show(false); };
+$("#addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api("/api/staff/users", { username: $("#a_user").value, full_name: $("#a_name").value, role: $("#a_role").value, password: $("#a_pass").value }); say($("#note"), `${$("#a_user").value} created.`, true); $("#addForm").reset(); refresh(true); }
+  catch (err) { say($("#note"), err.message, false); }
+};
+(async () => { try { const u = await api("/api/admin/me"); if (u.role === "admin") return show(true, u); } catch {} show(false); })();
+</script>
+</body>
+</html>

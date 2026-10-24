@@ -1,0 +1,30 @@
+# Render Blueprint for the whole product on ONE web address:
+#   https://<service>.onrender.com/        company portal and login
+#   https://<service>.onrender.com/engine/ DPDPA Sentinel (only the Data Privacy & Compliance Team and the DPO get in)
+# Deploy: push this repository to GitHub, then Render > New > Blueprint > pick it. Render asks for SHOP_STAFF.
+#
+# Free-tier notes: the service sleeps after ~15 min idle, and the disk is ephemeral, so accounts created through the
+# sign-up page and the engine's history reset on each restart. The accounts in SHOP_STAFF always come back.
+# For permanent storage use a paid plan and uncomment the `disk` block.
+services:
+  - type: web
+    name: dpdpa-company
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PORTAL_SECRET        # signs sessions; shared by the portal and the engine
+        generateValue: true
+      - key: PORTAL_KEY           # the store's machine key for sending events to the engine
+        generateValue: true
+      - key: SENTINEL_PSEUDONYM_KEY
+        generateValue: true
+      - key: SHOP_STAFF           # your real accounts: user:6digitpassword:role:Full Name, comma separated
+        sync: false               # roles: admin, support, finance, dpo, privacy
+    # disk:
+    #   name: company-data
+    #   mountPath: /data
+    #   sizeGB: 1

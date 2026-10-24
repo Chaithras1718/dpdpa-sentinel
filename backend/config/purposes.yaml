@@ -1,0 +1,63 @@
+# The organisation being monitored (shown in the dashboard's "Monitored organisation" panel).
+organisation:
+  name: ShopEasy Pvt Ltd (demo)
+  domain: shopeasy.local
+  data_fiduciary: ShopEasy Pvt Ltd (fictional)
+  dpo_contact: dpo@shopeasy.local
+  hosting: this computer (local demo)
+  data_principals: customers of the demo online store
+
+# Purpose registry: "consent contract as code".
+# Each purpose lists the only attributes it may collect. Services declare which
+# purposes they are allowed to run. Anything else is flagged.
+purposes:
+  newsletter:
+    description: Send product newsletters
+    allowed_fields: [name, email]
+    requires_consent: true
+  account_creation:
+    description: Create and secure a customer account
+    allowed_fields: [name, email, phone, password]
+    requires_consent: false
+  payment_processing:
+    description: Charge and refund payments
+    allowed_fields: [name, email, phone, amount, currency, card_token, billing_address, upi_id]
+    requires_consent: false
+  kyc_verification:
+    description: Regulatory identity verification
+    allowed_fields: [name, dob, aadhaar, pan, address, selfie, phone, email]
+    requires_consent: true
+  order_fulfilment:
+    description: Deliver orders
+    allowed_fields: [name, phone, address, pincode, items, email, order_id]
+    requires_consent: false
+  support:
+    description: Resolve customer support tickets
+    allowed_fields: [name, email, phone, ticket, message, order_id]
+    requires_consent: false
+  personalised_ads:
+    description: Behavioural / personalised advertising
+    allowed_fields: [device_id, ad_id, interests]
+    requires_consent: true
+    behavioural: true
+
+# Which purposes each service may run. Services not listed are not checked.
+services:
+  signup-service: [newsletter, account_creation]
+  payment-service: [payment_processing]
+  kyc-service: [kyc_verification]
+  order-service: [order_fulfilment]
+  support-service: [support]
+  ads-service: [personalised_ads]
+
+# Destinations (host or domain suffix) with a processor contract in place.
+approved_processors:
+  - razorpay.com
+  - aws.amazon.com
+  - internal.shopeasy.in
+
+# Placeholder: populate from the Central Government's Sec. 16 notifications.
+restricted_countries: ["XX"]
+
+# Organisation policy, not a statutory figure: how long an erasure request may stay open.
+erasure_sla_hours: 72

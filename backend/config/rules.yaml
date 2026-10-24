@@ -1,0 +1,398 @@
+# DPDPA Sentinel rule catalogue.
+#
+# Every rule is data: adding a rule of an existing `kind` needs no code change.
+# Clause references follow the Digital Personal Data Protection Act, 2023. The text
+# is a paraphrase for operator context and is NOT legal advice - verify against the
+# official Gazette text and your counsel before relying on it.
+version: 1
+
+risk:
+  severity_points: {low: 20, medium: 40, high: 65, critical: 85}
+  env_multiplier: {prod: 1.0, staging: 0.75, dev: 0.5}
+  level_thresholds: {critical: 80, high: 60, medium: 35}
+  sensitive_class_bonus: 8      # evidence involves Aadhaar / PAN / biometric / health / financial / ID
+  external_sink_bonus: 10       # data landed in a third-party or externally visible sink
+  child_bonus: 10               # data principal is a child
+  volume_bonus_per_extra: 2     # each additional piece of evidence beyond the first
+  volume_bonus_cap: 10
+
+# Penalty applied to a service's compliance score for each unresolved issue.
+service_penalty: {critical: 25, high: 15, medium: 8, low: 3}
+
+external_sinks: [third_party, external, public, analytics]
+
+sensitive_classes: [aadhaar, pan, biometric, health, financial, identity]
+
+# Field-name classification (matched on snake_case tokens, e.g. "userAadhaarNo" -> user_aadhaar_no).
+field_classes:
+  aadhaar:   [aadhaar, aadhar, uidai, uid]
+  pan:       [pan, pan_no, pan_number, pan_card]
+  biometric: [fingerprint, iris, retina, face, faceprint, face_id, biometric, voiceprint]
+  health:    [diagnosis, medical, prescription, disease, hiv, blood_group, health, patient]
+  financial: [account_number, account_no, acct_no, card_number, card_no, cvv, ifsc, salary, income, credit_score, bank_account]
+  identity:  [passport, voter_id, driving_licence, driving_license, dl_no]
+  contact:   [phone, mobile, msisdn, email, whatsapp]
+  location:  [gps, latitude, longitude, geolocation]
+  demographic: [dob, birth_date, date_of_birth, gender, religion, caste, marital_status]
+
+rules:
+  # ---------------------------------------------------------------- Pillar 2: unmasked PII / leakage
+  - id: PII-LOG-001
+    pillar: pii_leakage
+    kind: pii_text
+    title: Unmasked Aadhaar number in telemetry
+    applies_to: [log]
+    severity: critical
+    action: redact
+    params: {pii_types: [aadhaar]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Never log raw Aadhaar. Mask to the last 4 digits ({masked}) or log an internal user id instead, then purge the affected log lines and rotate access to the log store."
+    snippet: |
+      def mask(v, keep=4):
+          return "X" * max(len(v) - keep, 0) + v[-keep:]
+
+      logger.error("kyc failed user_id=%s aadhaar=%s", user_id, mask(aadhaar))
+
+  - id: PII-LOG-002
+    pillar: pii_leakage
+    kind: pii_text
+    title: Unmasked PAN in telemetry
+    applies_to: [log]
+    severity: high
+    action: redact
+    params: {pii_types: [pan]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Remove the raw PAN from the log statement. Log a masked form ({masked}) or a tokenised reference, and scrub already-shipped lines."
+    snippet: |
+      logger.error("payment failed user_id=%s pan=%s", user_id, mask(pan, keep=2))
+
+  - id: PII-LOG-003
+    pillar: pii_leakage
+    kind: pii_text
+    title: Payment card number in telemetry
+    applies_to: [log]
+    severity: critical
+    action: redact
+    params: {pii_types: [card]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Card numbers must never reach logs. Log the processor's token or the last 4 digits ({masked}) only, and purge the exposed lines."
+    snippet: |
+      logger.info("charge attempted card_last4=%s", card_number[-4:])
+
+  - id: PII-LOG-004
+    pillar: pii_leakage
+    kind: pii_text
+    title: Unmasked mobile number in telemetry
+    applies_to: [log]
+    severity: medium
+    action: redact
+    params: {pii_types: [mobile]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Replace the raw number with a masked value ({masked}) or the internal user id. Add a logging filter so phone-shaped values are masked centrally."
+    snippet: |
+      class PiiFilter(logging.Filter):
+          PHONE = re.compile(r"(?<!\d)[6-9]\d{9}(?!\d)")
+          def filter(self, record):
+              record.msg = self.PHONE.sub(lambda m: mask(m.group()), str(record.msg))
+              return True
+
+  - id: PII-LOG-005
+    pillar: pii_leakage
+    kind: pii_text
+    title: Unmasked email address in telemetry
+    applies_to: [log]
+    severity: medium
+    action: redact
+    params: {pii_types: [email]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Log the user id instead of the email, or mask it ({masked}). Review debug/error handlers that dump whole request objects."
+    snippet: |
+      logger.warning("login throttled user_id=%s", user_id)   # not the email
+
+  - id: PII-LOG-007
+    pillar: pii_leakage
+    kind: pii_text
+    title: Unmasked IP address in telemetry
+    applies_to: [log]
+    severity: medium
+    action: redact
+    params: {pii_types: [ip]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "A user's IP address ({masked}) is personal data when it can identify a person. Truncate or hash it before logging (e.g. zero the last octet), and keep raw addresses only where there is a documented purpose and retention period."
+    snippet: |
+      def anonymise_ip(ip):
+          parts = ip.split(".")
+          return ".".join(parts[:3] + ["0"]) if len(parts) == 4 else ip.rsplit(":", 4)[0] + "::"
+
+  - id: PII-LOG-006
+    pillar: pii_leakage
+    kind: pii_text
+    title: Sensitive identifier (ID / biometric / health) in telemetry
+    applies_to: [log]
+    severity: high
+    action: redact
+    params: {pii_types: []}        # no text pattern: raised only by the source-code scanner from field names
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Do not write this attribute to logs. Log an internal reference id instead, or mask it first."
+    snippet: |
+      logger.info("record updated record_id=%s", record_id)
+
+  # ---------------------------------------------------------------- Pillar 1: minimisation / purpose limitation
+  - id: PUR-001
+    pillar: purpose_limitation
+    kind: purpose_excess
+    title: Sensitive attribute collected outside declared purpose
+    applies_to: [api_request, processing]
+    severity: high
+    action: redact
+    params: {sensitive_only: true}
+    clause: "Sec. 6(1)"
+    clause_text: "Consent covers only such personal data as is necessary for the specified purpose; anything beyond that is processed without a valid basis."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Stop collecting {fields} on '{endpoint}' - the declared purpose '{purpose}' does not need it. Remove the form field / request parameter and drop any values already stored."
+    snippet: |
+      # purposes.yaml  ->  purposes.{purpose}.allowed_fields
+      payload = {k: v for k, v in payload.items() if k in ALLOWED_FIELDS[purpose]}
+
+  - id: PUR-002
+    pillar: purpose_limitation
+    kind: purpose_excess
+    title: Attribute collected beyond declared purpose
+    applies_to: [api_request, processing]
+    severity: medium
+    action: redact
+    params: {sensitive_only: false}
+    clause: "Sec. 6(1)"
+    clause_text: "Consent covers only such personal data as is necessary for the specified purpose; anything beyond that is processed without a valid basis."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Fields {fields} are not needed for purpose '{purpose}'. Remove them, or declare a new purpose with its own notice and consent."
+    snippet: |
+      payload = {k: v for k, v in payload.items() if k in ALLOWED_FIELDS[purpose]}
+
+  - id: PUR-003
+    pillar: purpose_limitation
+    kind: purpose_registry
+    title: Processing without a registered or declared purpose
+    applies_to: [api_request, processing]
+    severity: medium
+    action: alert
+    params: {}
+    clause: "Sec. 4(1) & 5(1)"
+    clause_text: "Personal data may be processed only for a lawful purpose for which consent was given, and the notice must state that purpose."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "{detail}. Register the purpose in purposes.yaml, tie it to this service, and make sure the user-facing notice describes it."
+    snippet: |
+      purposes:
+        my_new_purpose:
+          allowed_fields: [name, email]
+          requires_consent: true
+
+  # ---------------------------------------------------------------- Consent lifecycle
+  - id: CON-001
+    pillar: purpose_limitation
+    kind: consent_check
+    title: Processing without recorded consent
+    applies_to: [api_request, processing]
+    severity: high
+    action: block
+    params: {state: missing}
+    clause: "Sec. 4(1) & 6(1)"
+    clause_text: "Processing needs a lawful basis; for consent-based purposes the Data Principal's free, specific and informed consent must exist before processing."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "No consent record exists for this principal and purpose '{purpose}'. Gate the code path behind a consent check and emit a `consent` event whenever consent is captured."
+    snippet: |
+      if not consent_store.has(principal_id, purpose):
+          raise Forbidden("consent required")
+
+  - id: CON-002
+    pillar: purpose_limitation
+    kind: consent_check
+    title: Processing continued after consent withdrawal
+    applies_to: [api_request, processing]
+    severity: critical
+    action: block
+    params: {state: withdrawn}
+    clause: "Sec. 6(6)"
+    clause_text: "When consent is withdrawn the Data Fiduciary must cease, and cause its processors to cease, processing within a reasonable time."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Consent for '{purpose}' was withdrawn but processing continues. Stop the job, propagate the withdrawal to downstream processors, and add a withdrawal check to the pipeline entrypoint."
+    snippet: |
+      def process(principal_id, purpose, data):
+          if consent_store.state(principal_id, purpose) != "granted":
+              return skip()
+
+  # ---------------------------------------------------------------- Children
+  - id: CHD-001
+    pillar: purpose_limitation
+    kind: child_consent
+    title: Child's data processed without verifiable parental consent
+    applies_to: [api_request, processing]
+    severity: critical
+    action: block
+    params: {}
+    clause: "Sec. 9(1)"
+    clause_text: "Before processing a child's personal data the Data Fiduciary must obtain verifiable consent of the parent or lawful guardian."
+    penalty_ref: "Schedule: up to Rs 200 crore (breach of obligations regarding children)"
+    remediation: "Detected a minor ({detail}) with no parental-consent flag. Block the flow until verifiable parental consent is recorded and pass `parental_consent=true` only after verification."
+    snippet: |
+      if principal.age < 18 and not parental_consent.verified(principal.id):
+          raise Forbidden("verifiable parental consent required")
+
+  - id: CHD-002
+    pillar: purpose_limitation
+    kind: child_behavioural
+    title: Tracking or targeted advertising directed at a child
+    applies_to: [api_request, processing]
+    severity: critical
+    action: block
+    params: {}
+    clause: "Sec. 9(3)"
+    clause_text: "A Data Fiduciary must not undertake tracking, behavioural monitoring or targeted advertising directed at children."
+    penalty_ref: "Schedule: up to Rs 200 crore (breach of obligations regarding children)"
+    remediation: "Purpose '{purpose}' is behavioural and the principal is a child. Exclude minors from this pipeline (age gate at ingestion) and delete derived profiles."
+    snippet: |
+      if purpose.behavioural and principal.is_child:
+          return exclude_from_pipeline()
+
+  # ---------------------------------------------------------------- Pillar 3: retention & erasure
+  - id: RET-001
+    pillar: retention_erasure
+    kind: schema_retention
+    title: Personal-data table has no retention / expiry label
+    applies_to: [schema]
+    severity: medium
+    action: alert
+    params: {}
+    clause: "Sec. 8(7)"
+    clause_text: "Personal data must be erased once consent is withdrawn or the specified purpose is no longer served, unless retention is legally required."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Table '{table}' stores personal data ({fields}) with no retention policy. Add an expiry column or TTL and a scheduled purge job."
+    snippet: |
+      ALTER TABLE {table} ADD COLUMN retention_expiry TIMESTAMP;
+      -- nightly job
+      DELETE FROM {table} WHERE retention_expiry < NOW();
+
+  - id: RET-002
+    pillar: retention_erasure
+    kind: schema_encryption
+    title: Sensitive column stored unencrypted
+    applies_to: [schema]
+    severity: high
+    action: alert
+    params: {classes: [aadhaar, pan, biometric, health, financial, identity]}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "Columns {fields} on '{table}' hold sensitive data in plaintext. Encrypt at the application layer or use column-level encryption / tokenisation."
+    snippet: |
+      ALTER TABLE {table} ALTER COLUMN aadhaar TYPE BYTEA USING pgp_sym_encrypt(aadhaar, :key);
+
+  - id: ERA-001
+    pillar: retention_erasure
+    kind: erasure_incomplete
+    title: Erasure request did not clear every storage layer
+    applies_to: [erasure]
+    severity: high
+    action: alert
+    params: {}
+    clause: "Sec. 8(7) & 12(3)"
+    clause_text: "The Data Principal may require erasure of personal data; the Data Fiduciary must erase it from all systems where it is no longer needed."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Residual data remains in: {stores}. Extend the erasure workflow to these layers (cache invalidation, analytics/warehouse delete, search-index purge, backup expiry) and re-verify."
+    snippet: |
+      for store in (primary_db, cache, warehouse, search_index):
+          store.delete(principal_id)
+          assert not store.exists(principal_id)
+
+  - id: ERA-002
+    pillar: retention_erasure
+    kind: erasure_sla
+    title: Erasure request overdue
+    applies_to: [erasure]
+    severity: critical
+    action: alert
+    params: {}
+    clause: "Sec. 8(7) & 12(3)"
+    clause_text: "Erasure must be carried out without undue delay once the right is exercised or the purpose has lapsed."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "Erasure has been outstanding for {detail}. Escalate to the owner of {stores}, complete deletion, and record the completion timestamp."
+    snippet: |
+      alert_if(request.age_hours > ERASURE_SLA_HOURS and not request.complete)
+
+  # ---------------------------------------------------------------- Processors & cross-border
+  - id: XBR-001
+    pillar: purpose_limitation
+    kind: transfer_unapproved
+    title: Personal data sent to an unapproved processor
+    applies_to: [transfer]
+    severity: medium
+    action: block
+    params: {}
+    clause: "Sec. 8(2)"
+    clause_text: "A Data Fiduciary may engage a processor only under a valid contract, and remains responsible for the processing."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "{detail}. Route the call through an approved processor, or complete vendor due diligence and add the destination to approved_processors."
+    snippet: |
+      approved_processors:
+        - vendor.example.com
+
+  - id: XBR-002
+    pillar: purpose_limitation
+    kind: transfer_restricted
+    title: Transfer to a restricted country
+    applies_to: [transfer]
+    severity: high
+    action: block
+    params: {}
+    clause: "Sec. 16(1)"
+    clause_text: "The Central Government may restrict transfer of personal data to countries it notifies."
+    penalty_ref: "Schedule: up to Rs 50 crore (breach of other provisions)"
+    remediation: "{detail}. Stop the transfer, keep processing in an unrestricted region, and keep restricted_countries in sync with MeitY notifications."
+    snippet: |
+      restricted_countries: [XX]
+
+  # ---------------------------------------------------------------- Learned signals (online model + drift monitor)
+  # These are advisory: they ask a human to look, they do not assert a statutory breach.
+  - id: ML-001
+    pillar: pii_leakage
+    kind: model_suspect
+    title: Model suspects personal data that no rule matched
+    applies_to: [log]
+    severity: low
+    action: alert
+    params: {threshold: 0.9, skip_if_pii: true}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Advisory - no penalty implied until a reviewer confirms personal data"
+    remediation: "The online model, trained on the live stream, scores this line as likely to contain personal data although every detector passed ({detail}). Review it: if it is a real leak, add a detector or field class; if not, resolve the issue."
+    snippet: |
+      # Add a detector in sentinel/detectors.py or extend field_classes in config/rules.yaml
+
+  - id: DRF-001
+    pillar: pii_leakage
+    kind: drift_alert
+    title: Sudden rise in PII-bearing telemetry
+    applies_to: [drift]
+    severity: medium
+    action: alert
+    params: {}
+    clause: "Sec. 8(5)"
+    clause_text: "A Data Fiduciary must protect personal data with reasonable security safeguards to prevent a personal data breach."
+    penalty_ref: "Schedule: up to Rs 250 crore (failure to take reasonable security safeguards)"
+    remediation: "{service} started emitting personal data far above its learned baseline ({detail}). Check recent deploys, feature flags and debug-level logging for this service and roll back verbose logging."
+    snippet: |
+      logging.getLogger("{service}").setLevel(logging.WARNING)   # stop verbose payload logging while investigating

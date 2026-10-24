@@ -1,0 +1,201 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopEasy Staff Console</title>
+<style>
+  :root { --bg:#f3f4f9; --card:#fff; --text:#171a2b; --muted:#5d6480; --line:#e1e4ef; --brand:#2b3a67; --accent:#e4572e; --ok:#17855b; --bad:#c62f3d; --warn:#a86a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12141f; --card:#1b1e2d; --text:#eceefa; --muted:#9aa1bd; --line:#2c3050; --brand:#9db4ff; --ok:#3ecf8e; --bad:#ff6b78; --warn:#f0b64a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  a { color:var(--brand); }
+  .login { max-width:380px; margin:12vh auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 12px; } h3 { font-size:15px; margin:0 0 6px; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+  label { display:block; font-weight:600; margin:12px 0 4px; font-size:13px; }
+  input, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  input[type=checkbox] { width:auto; }
+  button { font:inherit; font-weight:600; padding:7px 14px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.alt { background:transparent; color:var(--text); border-color:var(--line); } button.sm { padding:3px 9px; font-size:12px; }
+  .bar { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .brand { font-weight:800; color:var(--accent); } .role { padding:2px 10px; border-radius:999px; background:var(--brand); color:var(--bg); font-size:12px; font-weight:700; }
+  .grow { flex:1; }
+  .layout { display:grid; grid-template-columns:200px 1fr; gap:18px; max-width:1300px; margin:18px auto; padding:0 16px; }
+  @media (max-width:800px) { .layout { grid-template-columns:1fr; } }
+  nav { display:flex; flex-direction:column; gap:4px; }
+  nav button { text-align:left; background:transparent; color:var(--text); border-color:transparent; }
+  nav button.on { background:var(--card); border-color:var(--line); color:var(--accent); }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); } .wrap { overflow-x:auto; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat b { display:block; font-size:26px; letter-spacing:-.5px; }
+  .tag { padding:1px 8px; border-radius:6px; font-size:12px; font-weight:600; border:1px solid var(--line); }
+  .tag.ok { color:var(--ok); border-color:var(--ok); } .tag.bad { color:var(--bad); border-color:var(--bad); } .tag.warn { color:var(--warn); border-color:var(--warn); }
+  .msg { margin-top:10px; padding:9px 12px; border-radius:8px; display:none; }
+  .msg.ok { display:block; border:1px solid var(--ok); color:var(--ok); } .msg.err { display:block; border:1px solid var(--bad); color:var(--bad); }
+  .switch { display:grid; grid-template-columns:auto 1fr; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); align-items:start; }
+  .switch:last-child { border-bottom:none; } .expect { color:var(--warn); font-size:12.5px; margin-top:4px; }
+  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; } .row > div { flex:1; min-width:140px; }
+  .empty { color:var(--muted); padding:18px 0; }
+</style>
+</head>
+<body>
+<div id="loginView" class="login" hidden>
+  <div class="card">
+    <h1>ShopEasy staff</h1>
+    <p class="muted small">Sign in with your staff account. What you can see and do depends on your role.</p>
+    <form id="loginForm">
+      <label for="l_user">Username</label><input id="l_user" autocomplete="username" required>
+      <label for="l_pass">Password</label><input id="l_pass" type="password" autocomplete="current-password" required>
+      <div style="margin-top:14px"><button type="submit">Sign in</button> <a class="small" href="/" style="margin-left:10px">← Back to the store</a></div>
+      <div class="msg" id="loginMsg" role="alert"></div>
+    </form>
+    <details style="margin-top:14px"><summary class="small" style="cursor:pointer">New here? Create an account (your username is made for you)</summary>
+      <form id="regForm">
+        <label for="r_name">Full name</label><input id="r_name" minlength="2" autocomplete="name" required>
+        <label for="r_pass">Password (exactly 6 digits)</label><input id="r_pass" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+        <div style="margin-top:12px"><button type="submit" class="alt">Create account</button></div>
+        <div class="msg" id="regMsg" role="alert"></div>
+      </form>
+      <p class="muted small">A new account has no access until the administrator gives it a role.</p>
+    </details>
+    <p class="muted small" style="margin-top:14px">Passwords are 6 digits. Administrators sign in on the separate admin page.</p>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <div class="bar">
+    <span class="brand">ShopEasy</span><span class="muted">Staff console</span><span class="grow"></span>
+    <span id="who"></span><span class="role" id="roleTag"></span>
+    <a id="sentinelLink" class="small" target="_blank" rel="noopener" hidden>Open Sentinel dashboard ↗</a>
+    <button class="alt sm" id="logout">Sign out</button>
+  </div>
+  <div class="layout"><nav id="nav" aria-label="Sections"></nav><main id="view"></main></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let me = null, sentinelUrl = "";
+const fmt = (t) => t ? new Date(t * 1000).toLocaleString() : "";
+const rupees = (n) => "₹" + Number(n).toLocaleString("en-IN");
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids.flat().filter(k => k != null)); return e; }
+
+async function api(path, body, method) {
+  const res = await fetch(path, { method: method || (body !== undefined ? "POST" : "GET"), headers: body !== undefined ? { "Content-Type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && me) { show(null); throw new Error("Session expired, please sign in again."); }
+  if (!res.ok) { const d = data.detail; throw new Error(Array.isArray(d) ? d.map(x => (x.msg || "").replace(/^Value error, /, "")).join("; ") : (d || "Request failed")); }
+  return data;
+}
+function notice(box, text, ok) { box.textContent = text; box.className = "msg " + (ok ? "ok" : "err"); }
+function table(rows, cols) {
+  if (!rows.length) return el("div", { className: "empty", textContent: "Nothing to show." });
+  const head = el("tr", {}, cols.map(c => el("th", { textContent: c.h })));
+  const cell = (r, c) => el("td", {}, c.f ? c.f(r) : String(r[c.k] ?? ""));
+  const body = rows.map(r => el("tr", {}, cols.map(c => cell(r, c))));
+  return el("div", { className: "wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, body)));
+}
+
+// ------------------------------------------------------------------ session
+async function show(user) {
+  me = user;
+  $("#loginView").hidden = !!user; $("#appView").hidden = !user;
+  if (!user) return;
+  $("#who").textContent = user.full_name; $("#roleTag").textContent = user.role_label;
+  clearInterval(window._poll);
+  const views = VIEWS.filter(v => user.permissions.includes(v.perm));
+  const nav = $("#nav"); nav.replaceChildren(...views.map(v => { const b = el("button", { textContent: v.title }); b.onclick = () => open(v, b); return b; }));
+  if (!views.length) { $("#view").replaceChildren(el("div", { className: "card" }, el("h2", { textContent: "Waiting for access" }), el("p", { className: "muted", textContent: "Your account exists, but the administrator has not given it a role yet. Ask them to assign one under Staff accounts, then sign in again." }))); return; }
+  open(views[0], nav.firstChild);
+}
+$("#loginForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const u = await api("/api/staff/login", { username: $("#l_user").value, password: $("#l_pass").value }); $("#l_pass").value = "";
+    if (u.permissions.includes("sentinel")) { const o = await api("/api/staff/overview"); location.href = o.sentinel_url; return; }  // privacy team lands in the engine
+    await show(u);
+  } catch (err) { notice($("#loginMsg"), err.message, false); }
+};
+$("#regForm").onsubmit = async (e) => {
+  e.preventDefault();
+  try { const r = await api("/api/staff/register", { full_name: $("#r_name").value, password: $("#r_pass").value }); notice($("#regMsg"), r.message + " Sign in above with it.", true); $("#l_user").value = r.username; $("#l_pass").value = ""; $("#l_pass").focus(); $("#regForm").reset(); }
+  catch (err) { notice($("#regMsg"), err.message, false); }
+};
+$("#logout").onclick = async () => { await api("/api/staff/logout", {}); show(null); };
+async function open(v, btn) {
+  clearInterval(window._poll);
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b === btn));
+  const box = $("#view"); box.replaceChildren(el("div", { className: "empty", textContent: "Loading…" }));
+  try { box.replaceChildren(await v.render()); } catch (err) { box.replaceChildren(el("div", { className: "msg err", textContent: err.message })); }
+}
+
+// ------------------------------------------------------------------ views
+const ROLE_NAMES = [["support", "Support agent"], ["finance", "Finance"], ["dpo", "Compliance officer (DPO)"], ["privacy", "Data Privacy & Compliance Team"], ["admin", "Administrator"], ["pending", "Awaiting access"]];
+const VIEWS = [
+  { perm: "overview", title: "Overview", render: async () => {
+      const o = await api("/api/staff/overview"); sentinelUrl = o.sentinel_url;
+      const link = $("#sentinelLink"); link.href = sentinelUrl; link.hidden = !me.permissions.includes("sentinel");
+      const t = o.telemetry, stat = (l, v) => el("div", { className: "card stat" }, el("span", { className: "muted small", textContent: l }), el("b", { textContent: v }));
+      return el("div", {}, el("h2", { textContent: "Overview" }),
+        el("div", { className: "stats" }, stat("Customers", o.customers), stat("Orders", o.orders), stat("Pending erasures", o.pending_erasures), o.revenue != null ? stat("Revenue", rupees(o.revenue)) : null),
+        el("div", { className: "card" }, el("h3", { textContent: "Compliance telemetry" }),
+          el("p", { className: "muted", textContent: `Everything staff and customers do here is reported to DPDPA Sentinel (${t.target}). Sent ${t.sent}, failed ${t.failed}, queued ${t.queued}.${t.last_error ? " Last error: " + t.last_error : ""}` }),
+          me.permissions.includes("sentinel") ? el("p", {}, el("a", { href: sentinelUrl, target: "_blank", rel: "noopener", textContent: "Open the DPDPA Sentinel engine ↗" }), el("span", { className: "muted small", textContent: "  You sign in once for the whole company: the Data Privacy & Compliance Team (and the DPO) can open the engine without signing in again. Other roles cannot." })) : el("p", { className: "muted small", textContent: "Your role does not include the compliance dashboard." })));
+  } },
+  { perm: "customers", title: "Customers", render: async () => {
+      const rows = await api("/api/staff/customers"), box = el("div", { className: "msg" });
+      const canRaise = me.permissions.includes("erasure_request");
+      const cols = Object.keys(rows[0] || { id: 1, name: 1 }).filter(k => k !== "erased").map(k => ({ h: k.replace(/_/g, " "), f: (r) => k === "created_at" ? fmt(r[k]) : (typeof r[k] === "boolean" ? (r[k] ? "yes" : "no") : String(r[k] ?? "")) }));
+      if (canRaise) cols.push({ h: "", f: (r) => { const b = el("button", { className: "alt sm", textContent: "Request erasure" }); b.onclick = async () => { try { await api("/api/staff/erasure-request", { customer_id: r.id }); notice(box, "Erasure request raised. An administrator can now execute it.", true); } catch (e) { notice(box, e.message, false); } }; return b; } });
+      return el("div", {}, el("h2", { textContent: "Customers" }), el("p", { className: "muted small", textContent: `Your role (${me.role_label}) sees only the fields shown. The server removes everything else before it reaches your browser.` }), box, el("div", { className: "card" }, table(rows, cols)));
+  } },
+  { perm: "orders", title: "Orders", render: async () => {
+      const rows = await api("/api/staff/orders");
+      const cols = Object.keys(rows[0] || { id: 1 }).map(k => ({ h: k.replace(/_/g, " "), f: (r) => k === "created_at" ? fmt(r[k]) : k === "total" ? rupees(r[k]) : String(r[k] ?? "") }));
+      return el("div", {}, el("h2", { textContent: "Orders" }), el("div", { className: "card" }, table(rows, cols)));
+  } },
+  { perm: "payments", title: "Payments", render: async () => {
+      const rows = await api("/api/staff/payments");
+      return el("div", {}, el("h2", { textContent: "Payments" }), el("div", { className: "card" }, table(rows, [
+        { h: "order", k: "id" }, { h: "customer", f: r => "cust_" + r.customer_id }, { h: "amount", f: r => rupees(r.total) }, { h: "payment ref", k: "payment_ref" }, { h: "status", k: "status" }, { h: "when", f: r => fmt(r.created_at) }])));
+  } },
+  { perm: "registers", title: "Consent & erasure", render: async () => {
+      const r = await api("/api/staff/registers"), box = el("div", { className: "msg" });
+      const canRun = me.permissions.includes("erasure_execute");
+      const tagFor = (s) => el("span", { className: "tag " + (s === "completed" ? "ok" : s === "pending" ? "warn" : "bad"), textContent: s });
+      return el("div", {}, el("h2", { textContent: "Consent & erasure registers" }), box,
+        el("div", { className: "card" }, el("h3", { textContent: "Consent records" }), table(r.consents, [{ h: "purpose", k: "purpose" }, { h: "state", k: "state" }, { h: "people", k: "n" }])),
+        el("div", { className: "card", style: "margin-top:14px" }, el("h3", { textContent: "Erasure requests" }),
+          table(r.erasures, [{ h: "#", k: "id" }, { h: "subject", k: "subject" }, { h: "requested", f: x => fmt(x.requested_at) }, { h: "status", f: x => tagFor(x.status) }, { h: "result", k: "result" },
+            { h: "", f: x => { if (!canRun || x.status !== "pending") return ""; const b = el("button", { className: "sm", textContent: "Execute erasure" }); b.onclick = async () => { try { const out = await api(`/api/staff/erasure/${x.id}/execute`, {}); notice(box, `Erasure ${out.status}: ` + out.stores.map(s => `${s.name} ${s.status}`).join(", "), out.status === "completed"); open(VIEWS.find(v => v.title === "Consent & erasure"), document.querySelector("#nav .on")); } catch (e) { notice(box, e.message, false); } }; return b; } }])),
+        el("div", { className: "card", style: "margin-top:14px" }, el("h3", { textContent: "Retention policy" }), table(r.retention, [{ h: "table", k: "table_name" }, { h: "keep for (days)", k: "ttl_days" }])),
+        el("div", { className: "card", style: "margin-top:14px" }, el("h3", { textContent: "Staff access log" }), table(r.audit, [{ h: "when", f: x => fmt(x.at) }, { h: "who", f: x => `${x.actor || "-"} (${x.role || "-"})` }, { h: "action", k: "action" }, { h: "detail", k: "detail" }])));
+  } },
+  { perm: "settings", title: "Engineering switches", render: async () => {
+      const items = await api("/api/staff/settings"), box = el("div", { className: "msg" });
+      return el("div", {}, el("h2", { textContent: "Engineering switches (fault injection)" }),
+        el("p", { className: "muted", textContent: "Each switch models a real developer mistake. Flip one, do the action it describes in the store or console, then watch DPDPA Sentinel flag it. Simulated: no real data leaves this machine." }), box,
+        el("div", { className: "card" }, items.map(s => {
+          const cb = el("input", { type: "checkbox", checked: s.value, ariaLabel: s.title });
+          cb.onchange = async () => { try { await api("/api/staff/settings", { key: s.key, value: cb.checked }); notice(box, `${s.title}: ${cb.checked ? "ON" : "OFF"}`, true); } catch (e) { cb.checked = !cb.checked; notice(box, e.message, false); } };
+          return el("div", { className: "switch" }, cb, el("div", {}, el("b", { textContent: s.title }), el("div", { className: "muted", textContent: s.description }), el("div", { className: "expect", textContent: "Sentinel should raise: " + s.expected })));
+        })));
+  } },
+  { perm: "newsletter", title: "Admin actions", render: async () => {
+      const box = el("div", { className: "msg" }), c = el("input", { type: "number", value: 5, min: 0, max: 50 }), o = el("input", { type: "number", value: 5, min: 0, max: 50 });
+      const news = el("button", { textContent: "Send newsletter now" }); news.onclick = async () => { try { const r = await api("/api/staff/newsletter/send", {}); notice(box, `Newsletter job: ${r.recipients} recipients from ${r.source}.`, true); } catch (e) { notice(box, e.message, false); } };
+      const demo = el("button", { textContent: "Generate shoppers" }); demo.onclick = async () => { try { const r = await api("/api/staff/demo-traffic", { customers: +c.value, orders: +o.value }); notice(box, `Created ${r.customers_created} synthetic customers and ${r.orders_placed} orders through the normal code paths.`, true); } catch (e) { notice(box, e.message, false); } };
+      return el("div", {}, el("h2", { textContent: "Admin actions" }), box,
+        el("div", { className: "card" }, el("h3", { textContent: "Marketing" }), el("p", { className: "muted", textContent: "Emails everyone who consented to the newsletter. Each send is checked by Sentinel against the consent on record." }), news),
+        el("div", { className: "card", style: "margin-top:14px" }, el("h3", { textContent: "Synthetic shoppers" }), el("p", { className: "muted", textContent: "Creates clearly fake customers (example.com emails) and orders by calling the real signup and order code, so all the telemetry is genuine." }),
+          el("div", { className: "row" }, el("div", {}, el("label", { textContent: "Customers" }), c), el("div", {}, el("label", { textContent: "Orders" }), o), el("div", {}, demo))));
+  } },
+];
+
+(async () => { try { await show(await api("/api/staff/me")); } catch { show(null); } })();
+</script>
+</body>
+</html>
+

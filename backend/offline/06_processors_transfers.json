@@ -1,0 +1,12 @@
+{
+  "id": "processors",
+  "title": "Processors and transfers",
+  "section": "§8(2), §16",
+  "description": "Customer data sent to an unvetted tracker and to a restricted country is flagged; the approved payment gateway and cloud storage are not.",
+  "events": [
+    {"service": "order-service", "type": "transfer", "destination": "https://api.razorpay.com/v1/payments", "destination_country": "IN", "categories": ["email", "amount"]},
+    {"service": "ads-service", "type": "transfer", "destination": "https://collect.unvetted-tracker.io/v2/events", "destination_country": "US", "categories": ["email", "device_id"]},
+    {"service": "ads-service", "type": "transfer", "destination": "https://ingest.analytics-vendor.example.net/v1", "destination_country": "XX", "categories": ["email", "phone"]},
+    {"service": "order-service", "type": "transfer", "destination": "https://s3.ap-south-1.aws.amazon.com/backups", "destination_country": "IN", "categories": ["email"]}
+  ]
+}

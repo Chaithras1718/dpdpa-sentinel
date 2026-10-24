@@ -1,0 +1,14 @@
+{
+  "id": "children",
+  "title": "Children's data",
+  "section": "§9 children",
+  "description": "Behavioural advertising aimed at a 13-year-old and orders from minors with no verified parental consent are flagged. A minor with verified parental consent, and an adult, pass.",
+  "events": [
+    {"service": "ads-service", "type": "consent", "principal_id": "cust_c1", "purpose": "personalised_ads", "action": "granted"},
+    {"service": "ads-service", "type": "api_request", "endpoint": "/api/profile", "purpose": "personalised_ads", "principal_id": "cust_c1", "principal_age": 13, "fields": ["device_id", "interests"]},
+    {"service": "order-service", "type": "api_request", "endpoint": "/api/orders", "purpose": "order_fulfilment", "principal_id": "cust_c2", "principal_age": 15, "parental_consent": false, "fields": ["email", "items", "address", "pincode"]},
+    {"service": "order-service", "type": "api_request", "endpoint": "/api/orders", "purpose": "order_fulfilment", "principal_id": "cust_c3", "principal_age": 15, "parental_consent": true, "fields": ["email", "items", "address", "pincode"]},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/api/signup", "purpose": "account_creation", "principal_id": "cust_c4", "is_child": true, "fields": ["name", "email"]},
+    {"service": "signup-service", "type": "api_request", "endpoint": "/api/signup", "purpose": "account_creation", "principal_id": "cust_c5", "principal_age": 34, "fields": ["name", "email", "phone"]}
+  ]
+}

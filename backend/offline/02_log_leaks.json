@@ -1,0 +1,20 @@
+{
+  "id": "log-leaks",
+  "title": "Personal data in logs",
+  "section": "§8(5) security safeguards",
+  "description": "A developer leaves PAN, phone, Aadhaar, a card number, an email and a customer's IP address in log lines. A 12-digit order reference that fails the Aadhaar checksum is correctly ignored, and properly masked lines are correctly passed.",
+  "events": [
+    {"service": "payment-service", "type": "log", "level": "ERROR", "message": "charge failed for {mobile}, PAN {pan}"},
+    {"service": "kyc-service", "type": "log", "level": "DEBUG", "sink": "third_party", "message": "verify payload aadhaar={aadhaar_spaced}", "context": {"user_email": "{email}"}},
+    {"service": "payment-service", "type": "log", "level": "ERROR", "message": "gateway timeout card {card} amount=1299"},
+    {"service": "support-service", "type": "log", "level": "WARN", "message": "login throttled for {email}"},
+    {"service": "order-service", "type": "log", "level": "INFO", "message": "GET /v1/orders from {ip} 200 14ms"},
+    {"service": "order-service", "type": "log", "level": "INFO", "message": "order ref {lookalike} created"},
+    {"service": "kyc-service", "type": "log", "level": "ERROR", "message": "kyc rejected aadhaar={aadhaar} reason=blurry"},
+    {"service": "kyc-service", "type": "log", "level": "INFO", "message": "kyc ok aadhaar=XXXXXXXX9021 user_id={user}"},
+    {"service": "payment-service", "type": "log", "level": "INFO", "message": "charge captured phone=XXXXXX1234 amount=499 order_id={order}"},
+    {"service": "payment-service", "type": "log", "level": "ERROR", "message": "charge failed for {mobile}, PAN {pan}"},
+    {"service": "payment-service", "type": "log", "level": "ERROR", "message": "charge failed for {mobile}, PAN {pan}"},
+    {"service": "payment-service", "type": "log", "level": "ERROR", "message": "charge failed for {mobile}, PAN {pan}"}
+  ]
+}
